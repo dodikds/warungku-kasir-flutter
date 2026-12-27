@@ -1,0 +1,247 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:uuid/uuid.dart';
+
+import 'core/api.dart';
+import 'core/dates.dart';
+import 'core/db.dart';
+import 'models.dart';
+import 'services/overview.dart';
+import 'services/sync.dart';
+
+const _store = FlutterSecureStorage();
+
+final dbProvider = Provider<LocalDb>((ref) => throw UnimplementedError('di-override di main()'));
+final apiProvider = Provider<Api>((ref) => Api(
+      () => _store.read(key: 'token'),
+      () => ref.read(authProvider.notifier).expire(),
+    ));
+final syncProvider = Provider((ref) => SyncService(ref.read(apiProvider), ref.read(dbProvider)));
+final authProvider = AsyncNotifierProvider<AuthNotifier, Profile?>(AuthNotifier.new);
+final cartProvider = NotifierProvider<CartNotifier, Cart>(CartNotifier.new);
+
+/// Naikkan untuk memuat ulang daftar produk & riwayat dari SQLite.
+final revisionProvider = StateProvider((ref) => 0);
+final searchProvider = StateProvider((ref) => '');
+final productsProvider = FutureProvider((ref) {
+  ref.watch(revisionProvider);
+  return ref.watch(dbProvider).products(ref.watch(searchProvider));
+});
+
+/// Jam sekarang; di-override saat uji.
+final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+final periodProvider = StateProvider((ref) => const Period(PeriodKind.today));
+
+/// Ringkasan beranda dari server. Bila server tidak bisa dihubungi, dihitung dari transaksi di perangkat ini.
+final overviewProvider = FutureProvider<Overview>((ref) async {
+  ref.watch(revisionProvider);
+  final userId = ref.watch(authProvider.select((a) => a.valueOrNull?.userId));
+  final period = ref.watch(periodProvider);
+  if (userId == null) throw Exception('Sesi berakhir.');
+  final who = ref.read(authProvider).valueOrNull!;
+  final now = ref.read(clockProvider)();
+  final (from, to) = period.resolve(now);
+  try {
+    final res = await ref.read(apiProvider).dio.get<Map<String, dynamic>>('dashboard/overview', queryParameters: {'from': isoDate(from), 'to': isoDate(to)});
+    return Overview.fromJson(res.data!, period: period, from: from, to: to, at: now);
+  } on DioException catch (e) {
+    // Mulai dari data tertua yang dipakai: periode pembanding, minggu lalu, atau grafik 7 hari.
+    final days = dayCount(from, to);
+    final rows = await ref.read(dbProvider).salesSince(who, addDays(from, -(days > 7 ? days : 7)));
+    return Overview.fromJson(localOverview(rows, from, to, now), period: period, from: from, to: to, at: now, offlineReason: Api.message(e));
+  }
+});
+
+/// Transaksi di perangkat ini yang belum sampai ke server.
+final unsentProvider = FutureProvider<int>((ref) async {
+  ref.watch(revisionProvider);
+  final who = ref.watch(authProvider).valueOrNull;
+  return who == null ? 0 : ref.watch(dbProvider).queuedCount(who);
+});
+
+/// Nilai true selama sinkronisasi berjalan.
+final syncingProvider = NotifierProvider<SyncController, bool>(SyncController.new);
+
+class SyncController extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  /// Mengembalikan pesan untuk ditampilkan, atau null bila tidak ada yang perlu disampaikan.
+  Future<String?> run({bool quiet = false}) async {
+    if (state) return null;
+    state = true;
+    try {
+      await ref.read(authProvider.notifier).refreshProfile();
+      final who = ref.read(authProvider).valueOrNull;
+      if (who == null) return null;
+      final rejected = await ref.read(syncProvider).run(who);
+      ref.read(revisionProvider.notifier).state++;
+      if (rejected > 0) return '$rejected transaksi ditolak server. Lihat Penjualan.';
+      return quiet ? null : 'Sinkron selesai.';
+    } catch (e) {
+      return quiet ? null : Api.message(e);
+    } finally {
+      state = false;
+    }
+  }
+}
+
+/// Pilihan tampilan beranda, tersimpan di perangkat.
+class HomePrefs {
+  const HomePrefs({this.full = true, this.shortcuts = const ['produk', 'pelanggan', 'qris'], this.pinned = const ['pelanggan', 'qris']});
+
+  final bool full;
+  final List<String> shortcuts;
+
+  /// Menu yang disematkan di menu samping.
+  final List<String> pinned;
+}
+
+final homePrefsProvider = AsyncNotifierProvider<HomePrefsNotifier, HomePrefs>(HomePrefsNotifier.new);
+
+class HomePrefsNotifier extends AsyncNotifier<HomePrefs> {
+  @override
+  Future<HomePrefs> build() async {
+    final saved = await _store.read(key: 'home_prefs');
+    if (saved == null) return const HomePrefs();
+    final j = jsonDecode(saved) as Map<String, dynamic>;
+    return HomePrefs(
+      full: j['full'] as bool,
+      shortcuts: List<String>.from(j['shortcuts'] as List),
+      // Belum ada di simpanan versi lama.
+      pinned: j['pinned'] is List ? List<String>.from(j['pinned'] as List) : const HomePrefs().pinned,
+    );
+  }
+
+  Future<void> save({bool? full, List<String>? shortcuts, List<String>? pinned}) async {
+    final old = state.valueOrNull ?? const HomePrefs();
+    final next = HomePrefs(full: full ?? old.full, shortcuts: shortcuts ?? old.shortcuts, pinned: pinned ?? old.pinned);
+    state = AsyncData(next);
+    await _store.write(key: 'home_prefs', value: jsonEncode({'full': next.full, 'shortcuts': next.shortcuts, 'pinned': next.pinned}));
+  }
+}
+
+class AuthNotifier extends AsyncNotifier<Profile?> {
+  @override
+  Future<Profile?> build() async {
+    // Dibaca dari penyimpanan lokal supaya bisa dibuka tanpa internet.
+    final token = await _store.read(key: 'token');
+    final saved = await _store.read(key: 'profile');
+    if (token == null || saved == null) return null;
+    return Profile.fromJson(jsonDecode(saved) as Map<String, dynamic>);
+  }
+
+  Future<void> login(String email, String password) async {
+    final res = await ref.read(apiProvider).dio.post<Map<String, dynamic>>('login', data: {'email': email, 'password': password, 'device_name': 'mobile'});
+    final data = res.data!;
+    if (data['tenant'] == null) throw Exception('Akun ini tidak terhubung ke toko.');
+    await _store.write(key: 'token', value: data['token'] as String);
+    final profile = Profile.fromJson(data);
+    final db = ref.read(dbProvider);
+    await db.clearProducts();
+    await _save(profile);
+    try {
+      await ref.read(syncProvider).run(profile);
+    } catch (_) {
+      // Katalog bisa ditarik lagi lewat tombol sinkron.
+    }
+    ref.read(revisionProvider.notifier).state++;
+  }
+
+  Future<void> refreshProfile() async {
+    final res = await ref.read(apiProvider).dio.get<Map<String, dynamic>>('me');
+    await _save(Profile.fromJson(res.data!));
+  }
+
+  Future<void> _save(Profile p) async {
+    await _store.write(key: 'profile', value: jsonEncode(p.toJson()));
+    state = AsyncData(p);
+  }
+
+  Future<void> logout() async {
+    try {
+      await ref.read(apiProvider).dio.post<void>('logout');
+    } catch (_) {}
+    await expire();
+  }
+
+  /// Hapus sesi. Antrean transaksi tetap tersimpan.
+  Future<void> expire() async {
+    await _store.delete(key: 'token');
+    await _store.delete(key: 'profile');
+    ref.read(cartProvider.notifier).clear();
+    state = const AsyncData(null);
+  }
+}
+
+class CartNotifier extends Notifier<Cart> {
+  @override
+  Cart build() => const Cart();
+
+  void add(Product p) {
+    final i = state.lines.indexWhere((l) => l.product.id == p.id);
+    final lines = [...state.lines];
+    if (i < 0) {
+      lines.add(CartLine(p, 1));
+    } else {
+      lines[i] = lines[i].copyWith(qty: lines[i].qty + 1);
+    }
+    state = Cart(lines: lines, discount: state.discount);
+  }
+
+  void setQty(int productId, int qty) => state = Cart(discount: state.discount, lines: [
+        for (final l in state.lines)
+          if (l.product.id != productId) l else if (qty > 0) l.copyWith(qty: qty),
+      ]);
+
+  void setDiscount(int value) => state = Cart(lines: state.lines, discount: value < 0 ? 0 : value);
+
+  void clear() => state = const Cart();
+
+  /// Simpan ke antrean lokal; pengiriman ke server dilakukan SyncService.
+  Future<Map<String, dynamic>> checkout(Profile who, String method, int paid) async {
+    final cart = state;
+    final total = cart.total(who.taxPercent);
+    if (cart.lines.isEmpty) throw Exception('Keranjang kosong.');
+    if (!who.isActive) throw Exception('Masa aktif habis. Perpanjang lewat web, lalu sinkronkan.');
+    if (paid < total || (method != 'cash' && paid != total)) throw Exception('Nominal bayar tidak sesuai.');
+
+    final now = DateTime.now();
+    final uuid = const Uuid().v4();
+    final payload = <String, dynamic>{
+      'client_uuid': uuid,
+      'sold_at': now.toUtc().toIso8601String(),
+      'discount': cart.orderDiscount,
+      'tax_percent': who.taxPercent,
+      'items': [
+        for (final l in cart.lines) {'product_id': l.product.id, 'qty': l.qty, 'price': l.product.price, 'discount': l.discount},
+      ],
+      'payments': [
+        {'method': method, 'amount': paid},
+      ],
+    };
+    final receipt = <String, dynamic>{
+      'uuid': uuid,
+      'shop': who.shopName,
+      'address': who.tenant['address'],
+      'footer': who.tenant['receipt_footer'],
+      'width': who.receiptWidth,
+      'date': now.toString().substring(0, 16),
+      'items': [
+        for (final l in cart.lines) {'name': l.product.name, 'qty': l.qty, 'price': l.product.price, 'total': l.total},
+      ],
+      'discount': cart.orderDiscount,
+      'tax': cart.tax(who.taxPercent),
+      'total': total,
+      'paid': paid,
+      'change': paid - total,
+    };
+    await ref.read(dbProvider).saveSale(who, payload, receipt);
+    clear();
+    ref.read(revisionProvider.notifier).state++;
+    return receipt;
+  }
+}

@@ -1,0 +1,5 @@
+package id.warungku.warungku_kasir
+
+import io.flutter.embedding.android.FlutterActivity
+
+class MainActivity : FlutterActivity()
