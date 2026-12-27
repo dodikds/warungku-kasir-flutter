@@ -44,7 +44,7 @@ class HistoryScreen extends ConsumerWidget {
                   onPressed: () async {
                     final messenger = ScaffoldMessenger.of(context);
                     try {
-                      await Printer.printReceipt(receipt);
+                      await Printer.printReceipt(receipt, logo: ref.read(logoProvider.future));
                     } catch (e) {
                       messenger.showSnackBar(SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))));
                     }

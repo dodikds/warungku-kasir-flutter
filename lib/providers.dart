@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,6 +79,7 @@ class SyncController extends Notifier<bool> {
       final who = ref.read(authProvider).valueOrNull;
       if (who == null) return null;
       final rejected = await ref.read(syncProvider).run(who);
+      if (ref.read(logoProvider).hasError) ref.invalidate(logoProvider);
       ref.read(revisionProvider.notifier).state++;
       if (rejected > 0) return '$rejected transaksi ditolak server. Lihat Penjualan.';
       return quiet ? null : 'Sinkron selesai.';
@@ -143,6 +145,18 @@ final regionsProvider = FutureProvider.family<List<Region>, String>((ref, parent
   return [for (final r in res.data!['data'] as List) Region(r['code'] as String, r['name'] as String)];
 });
 
+/// Logo toko untuk struk; disimpan di perangkat supaya tetap tercetak tanpa internet. Null bila toko tidak punya logo.
+final logoProvider = FutureProvider<Uint8List?>((ref) async {
+  final name = ref.watch(authProvider.select((a) => a.valueOrNull?.tenant['logo'] as String?));
+  if (name == null) return null;
+  final saved = await _store.read(key: 'logo');
+  if (saved != null && saved.startsWith('$name|')) return base64Decode(saved.substring(name.length + 1));
+  final res = await ref.read(apiProvider).dio.get<List<int>>('settings/logo', options: Options(responseType: ResponseType.bytes));
+  final logo = Uint8List.fromList(res.data!);
+  await _store.write(key: 'logo', value: '$name|${base64Encode(logo)}');
+  return logo;
+});
+
 class AuthNotifier extends AsyncNotifier<Profile?> {
   @override
   Future<Profile?> build() async {
@@ -190,6 +204,13 @@ class AuthNotifier extends AsyncNotifier<Profile?> {
   Future<void> refreshProfile() async {
     final res = await ref.read(apiProvider).dio.get<Map<String, dynamic>>('me');
     await _save(Profile.fromJson(res.data!));
+  }
+
+  /// Simpan pengaturan toko ke server, lalu pakai jawabannya di seluruh aplikasi.
+  Future<void> saveShop(Map<String, Object?> form) async {
+    final res = await ref.read(apiProvider).dio.put<Map<String, dynamic>>('settings', data: form);
+    final who = state.valueOrNull;
+    if (who != null) await _save(Profile(who.user, res.data!));
   }
 
   Future<void> _save(Profile p) async {
@@ -265,6 +286,7 @@ class CartNotifier extends Notifier<Cart> {
       'uuid': uuid,
       'shop': who.shopName,
       'address': who.tenant['address'],
+      'phone': who.tenant['phone'],
       'footer': who.tenant['receipt_footer'],
       'width': who.receiptWidth,
       'date': now.toString().substring(0, 16),

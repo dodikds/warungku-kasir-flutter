@@ -25,6 +25,8 @@ dependencies:
   url_launcher: 6.3.1
   # Versi baru perlu komponen Kotlin yang gagal diunduh (Maven Central 403) di komputer ini.
   url_launcher_android: 6.3.14
+  image_picker: ^1.1.2
+  image_picker_android: 0.8.12+25 # alasan sama dengan url_launcher_android
 
 dev_dependencies:
   flutter_test:

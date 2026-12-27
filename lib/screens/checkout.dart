@@ -50,7 +50,7 @@ class _CheckoutState extends ConsumerState<CheckoutScreen> {
 
   Future<void> _print() async {
     try {
-      await Printer.printReceipt(_receipt!);
+      await Printer.printReceipt(_receipt!, logo: ref.read(logoProvider.future));
     } catch (e) {
       _toast(e);
     }

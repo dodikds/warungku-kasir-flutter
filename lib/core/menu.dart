@@ -59,7 +59,7 @@ const menus = [
   MenuEntry('bank', 'Bank', Icons.account_balance_outlined, MenuGroup.uang, MenuPlace.soon, words: 'rekening'),
   MenuEntry('qris', 'QRIS', Icons.qr_code_scanner, MenuGroup.uang, MenuPlace.soon, words: 'bayar online'),
   MenuEntry('aset', 'Aset Tetap', Icons.work_outline, MenuGroup.uang, MenuPlace.soon),
-  MenuEntry('toko', 'Toko', Icons.storefront_outlined, MenuGroup.toko, MenuPlace.web, words: 'alamat pajak pengaturan', basic: true),
+  MenuEntry('toko', 'Toko', Icons.storefront_outlined, MenuGroup.toko, MenuPlace.app, words: 'ubah alamat logo pajak pengaturan', basic: true),
   MenuEntry('outlet', 'Outlet', Icons.apartment, MenuGroup.toko, MenuPlace.soon, words: 'cabang'),
   MenuEntry('struk', 'Struk', Icons.receipt_long_outlined, MenuGroup.toko, MenuPlace.app, words: 'printer cetak bluetooth', basic: true),
   MenuEntry('tampilan_kasir', 'Tampilan Kasir', Icons.grid_view, MenuGroup.toko, MenuPlace.soon),

@@ -74,4 +74,17 @@ class Region {
 
   final String code;
   final String name;
+
+  /// Provinsi sampai kelurahan dari kode kelurahan dan labelnya, "Kel A, Kec B, Kota C, Prov D". Kosong bila tidak lengkap.
+  static List<Region> path(String? code, String? label) {
+    final names = label?.split(', ').reversed.toList() ?? const [];
+    if (code == null || code.length != 13 || names.length != 4) return [];
+    String cut(String s, String prefix) => s.startsWith(prefix) ? s.substring(prefix.length) : s;
+    return [
+      Region(code.substring(0, 2), cut(names[0], 'Prov ')),
+      Region(code.substring(0, 5), names[1]),
+      Region(code.substring(0, 8), cut(names[2], 'Kec ')),
+      Region(code, cut(names[3], 'Kel ')),
+    ];
+  }
 }

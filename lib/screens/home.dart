@@ -15,6 +15,7 @@ import 'pos.dart';
 import 'products.dart';
 import 'search.dart';
 import 'settings.dart';
+import 'shop.dart';
 
 /// Kerangka aplikasi: Beranda, Produk, Penjualan, Cari. Kasir dibuka sebagai halaman penuh.
 class HomeScreen extends ConsumerStatefulWidget {
@@ -92,6 +93,12 @@ class _HomeState extends ConsumerState<HomeScreen> {
         _push(const ProductsScreen(title: 'Cek Harga'));
       case 'struk':
         _push(const SettingsScreen());
+      case 'toko':
+        if (ref.read(authProvider).valueOrNull?.user['role'] == 'owner') {
+          _push(ShopScreen(onMenu: () => _scaffold.currentState?.openDrawer()));
+        } else {
+          _toast('Hanya pemilik yang bisa mengubah toko.');
+        }
       case 'pengeluaran':
         showExpenses(context);
       default:
@@ -100,7 +107,10 @@ class _HomeState extends ConsumerState<HomeScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
+  Widget build(BuildContext context) {
+    // Logo diunduh sejak awal supaya siap dicetak walau nanti tanpa internet.
+    ref.listen(logoProvider, (_, __) {});
+    return PopScope(
         canPop: _tab == 0,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
@@ -130,6 +140,7 @@ class _HomeState extends ConsumerState<HomeScreen> {
           bottomNavigationBar: _NavBar(selected: _tab, onSelect: _select),
         ),
       );
+  }
 }
 
 class _NavBar extends StatelessWidget {
