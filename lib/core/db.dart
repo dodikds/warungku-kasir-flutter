@@ -54,6 +54,19 @@ class LocalDb {
         }
       });
 
+  Future<Product?> product(int id) async {
+    final rows = await db.query('products', where: 'id = ?', whereArgs: [id]);
+    return rows.isEmpty ? null : Product.fromMap(rows.first);
+  }
+
+  /// Perbarui data produk tanpa stoknya, yang mungkin sudah dikurangi penjualan yang belum terkirim.
+  Future<void> updateProduct(Product item) => db.update('products', item.toRow()..remove('stock'), where: 'id = ?', whereArgs: [item.id]);
+
+  Future<void> addStock(int id, int qty) => db.rawUpdate('UPDATE products SET stock = stock + ? WHERE id = ?', [qty, id]);
+
+  /// Simpan satu produk yang baru dibuat di server.
+  Future<void> putProduct(Product item) => db.insert('products', item.toRow(), conflictAlgorithm: ConflictAlgorithm.replace);
+
   Future<void> clearProducts() => db.delete('products');
 
   Future<void> saveSale(Profile who, Map<String, dynamic> payload, Map<String, dynamic> receipt) => db.transaction((tx) async {

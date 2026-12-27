@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +8,8 @@ import '../core/theme.dart';
 import '../models.dart';
 import '../providers.dart';
 import '../widgets/menu.dart';
+import 'product_detail.dart';
+import 'product_form.dart';
 import 'scanner.dart';
 
 /// Di bawah atau sama dengan jumlah ini dianggap stok menipis.
@@ -74,26 +78,45 @@ class _ProductsState extends ConsumerState<ProductsScreen> {
     if (code != null && mounted) setState(() => _search.text = code);
   }
 
+  Future<void> _add() async {
+    final product = await Navigator.push<Product>(context, MaterialPageRoute(builder: (_) => const ProductFormScreen()));
+    if (product == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('${product.name} ditambahkan.')));
+  }
+
   void _openPage(String title, String subtitle, IconData icon) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => _ActionPage(title: title, subtitle: subtitle, icon: icon)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final shop = ref.watch(authProvider).valueOrNull?.shopName ?? '-';
+    final who = ref.watch(authProvider).valueOrNull;
+    final shop = who?.shopName ?? '-';
+    final role = who?.user['role'];
     final async = ref.watch(_allProductsProvider);
 
     return Scaffold(
       backgroundColor: C.bg,
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: C.teal,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah Produk', style: TextStyle(fontWeight: FontWeight.w700)),
-        onPressed: () => _openPage('Tambah Produk', 'buat produk baru', Icons.add_box_outlined),
-      ),
+      // Kasir tidak berhak menambah produk di server.
+      floatingActionButton: role != 'owner' && role != 'admin'
+          ? null
+          : Padding(
+              // Naikkan di atas bilah navigasi beranda, yang menutupi bagian bawah halaman ini.
+              padding: EdgeInsets.only(bottom: math.max(0, MediaQuery.paddingOf(context).bottom - MediaQuery.viewPaddingOf(context).bottom)),
+              child: FloatingActionButton.extended(
+                backgroundColor: C.teal,
+                foregroundColor: Colors.white,
+                shape: const StadiumBorder(),
+                icon: const Icon(Icons.add),
+                label: const Text('Tambah Produk', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+                onPressed: _add,
+              ),
+            ),
       body: SafeArea(
         child: async.when(
+          skipLoadingOnReload: true,
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Text('$e')),
           data: (all) => _content(all, shop),
@@ -131,110 +154,122 @@ class _ProductsState extends ConsumerState<ProductsScreen> {
         ]),
       ),
 
-      // Outlet aktif
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
-          child: Row(children: [
-            IconBox(Icons.storefront_outlined, ink: Colors.white, from: C.teal, to: C.tealLight, size: 44),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Outlet aktif', style: TextStyle(fontSize: 12.5, color: C.sub)),
-                Text(shop, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.ink)),
-              ]),
-            ),
-          ]),
-        ),
-      ),
-      const SizedBox(height: 12),
-
-      // Ringkasan
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Column(children: [
-          Row(children: [
-            Expanded(child: _StatCard(label: 'Semua produk', value: '${all.length} produk', hint: 'Dari katalog lokal')),
-            const SizedBox(width: 10),
-            Expanded(child: _StatCard(label: 'Nilai stok', value: rp(stockValue), hint: 'menurut harga jual')),
-          ]),
-          const SizedBox(height: 10),
-          Row(children: [
-            Expanded(child: _StatCard(label: 'Stok menipis', value: '$lowCount produk', hint: 'stok $_lowStockLimit ke bawah')),
-            const SizedBox(width: 10),
-            Expanded(child: _StatCard(label: 'Stok habis', value: '$emptyCount produk', hint: 'tidak bisa dijual')),
-          ]),
-        ]),
-      ),
-      const SizedBox(height: 12),
-
-      // Tab
-      Container(
-        color: Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: const Row(children: [
-          _TabLabel(text: 'Semua', count: null),
-        ]),
-      ),
-
-      // Pencarian + filter + urutan
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-        child: Row(children: [
-          Expanded(
-            child: SearchBox(
-              controller: _search,
-              hint: 'Cari nama atau ...',
-              onChanged: (_) => setState(() {}),
-              suffix: IconButton(onPressed: _scan, icon: const Icon(Icons.qr_code_scanner), tooltip: 'Scan barcode'),
-            ),
-          ),
-          const SizedBox(width: 8),
-          _ToggleButton(
-            icon: Icons.filter_list,
-            tooltip: 'Stok menipis saja',
-            active: _lowOnly,
-            onTap: () => setState(() => _lowOnly = !_lowOnly),
-          ),
-          const SizedBox(width: 8),
-          _ToggleButton(
-            icon: Icons.sort,
-            tooltip: 'Urutkan stok terendah',
-            active: _stockSort,
-            onTap: () => setState(() => _stockSort = !_stockSort),
-          ),
-        ]),
-      ),
-
-      // Daftar
+      // Semua di bawah judul ikut bergulir, supaya hasil pencarian tetap terlihat saat keyboard terbuka.
       Expanded(
-        child: items.isEmpty
-            ? Center(
+        child: CustomScrollView(slivers: [
+          SliverToBoxAdapter(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              // Outlet aktif
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
+                  child: Row(children: [
+                    IconBox(Icons.storefront_outlined, ink: Colors.white, from: C.teal, to: C.tealLight, size: 44),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('Outlet aktif', style: TextStyle(fontSize: 12.5, color: C.sub)),
+                        Text(shop, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.ink)),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Ringkasan
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(children: [
+                  Row(children: [
+                    Expanded(child: _StatCard(label: 'Semua produk', value: '${all.length} produk', hint: 'Dari katalog lokal')),
+                    const SizedBox(width: 10),
+                    Expanded(child: _StatCard(label: 'Nilai stok', value: rp(stockValue), hint: 'menurut harga jual')),
+                  ]),
+                  const SizedBox(height: 10),
+                  Row(children: [
+                    Expanded(child: _StatCard(label: 'Stok menipis', value: '$lowCount produk', hint: 'stok $_lowStockLimit ke bawah')),
+                    const SizedBox(width: 10),
+                    Expanded(child: _StatCard(label: 'Stok habis', value: '$emptyCount produk', hint: 'tidak bisa dijual')),
+                  ]),
+                ]),
+              ),
+              const SizedBox(height: 12),
+
+              // Tab
+              Container(
+                color: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: const Row(children: [
+                  _TabLabel(text: 'Semua', count: null),
+                ]),
+              ),
+
+              // Pencarian + filter + urutan
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Row(children: [
+                  Expanded(
+                    child: SearchBox(
+                      controller: _search,
+                      hint: 'Cari nama atau ...',
+                      onChanged: (_) => setState(() {}),
+                      suffix: IconButton(onPressed: _scan, icon: const Icon(Icons.qr_code_scanner), tooltip: 'Scan barcode'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _ToggleButton(
+                    icon: Icons.filter_list,
+                    tooltip: 'Stok menipis saja',
+                    active: _lowOnly,
+                    onTap: () => setState(() => _lowOnly = !_lowOnly),
+                  ),
+                  const SizedBox(width: 8),
+                  _ToggleButton(
+                    icon: Icons.sort,
+                    tooltip: 'Urutkan stok terendah',
+                    active: _stockSort,
+                    onTap: () => setState(() => _stockSort = !_stockSort),
+                  ),
+                ]),
+              ),
+            ]),
+          ),
+
+          // Daftar
+          if (items.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
                 child: Text(
                   all.isEmpty ? 'Belum ada produk. Tarik ke bawah di Beranda untuk sinkron.' : 'Produk tidak ditemukan.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: C.sub),
                 ),
-              )
-            : Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Container(
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
-                  clipBehavior: Clip.antiAlias,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.only(bottom: 90),
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1, color: C.line),
-                    itemBuilder: (_, i) => _ProductTile(product: items[i]),
-                  ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              sliver: DecoratedSliver(
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
+                sliver: SliverList.separated(
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1, color: C.line),
+                  itemBuilder: (_, i) => InkWell(onTap: () => showProductDetail(context, items[i]), child: _ProductTile(product: items[i])),
                 ),
               ),
-      ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 6, 20, 6),
-        child: Text('Menampilkan ${items.length} dari ${all.length} produk', style: const TextStyle(fontSize: 12.5, color: C.sub)),
+            ),
+          SliverToBoxAdapter(
+            child: Padding(
+              // Ruang di bawah supaya produk terakhir tidak tertutup tombol Tambah Produk.
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 90),
+              child: Text('Menampilkan ${items.length} dari ${all.length} produk', style: const TextStyle(fontSize: 12.5, color: C.sub)),
+            ),
+          ),
+        ]),
       ),
     ]);
   }
@@ -363,34 +398,43 @@ class _ProductTile extends StatelessWidget {
     final p = product;
     final empty = p.stock <= 0;
     final initial = p.name.isEmpty ? '?' : p.name[0].toUpperCase();
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      leading: Container(
-        width: 44,
-        height: 44,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: C.tint, borderRadius: BorderRadius.circular(12)),
-        child: Text(initial, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: C.teal)),
-      ),
-      title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w700, color: C.ink)),
-      subtitle: Text(p.sku ?? 'Tanpa SKU', style: const TextStyle(fontSize: 12.5, color: C.sub)),
-      trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-        Text(rp(p.price), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: C.ink)),
-        const SizedBox(height: 4),
+    // Bukan ListTile: tinggi sisi kanannya dibatasi 56, tidak muat bila huruf ponsel diperbesar.
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Row(children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(color: empty ? const Color(0xFFFDE8E8) : const Color(0xFFEEF2F1), borderRadius: BorderRadius.circular(8)),
-          child: Text(
-            'Stok ${p.stock}',
-            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: empty ? const Color(0xFFB91C1C) : C.sub),
-          ),
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: C.tint, borderRadius: BorderRadius.circular(12)),
+          child: Text(initial, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: C.teal)),
         ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(p.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.ink)),
+            Text(p.sku ?? 'Tanpa SKU', style: const TextStyle(fontSize: 12.5, color: C.sub)),
+          ]),
+        ),
+        const SizedBox(width: 10),
+        Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+          Text(rp(p.price), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: C.ink)),
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(color: empty ? const Color(0xFFFDE8E8) : const Color(0xFFEEF2F1), borderRadius: BorderRadius.circular(8)),
+            child: Text(
+              'Stok ${p.stock}',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: empty ? const Color(0xFFB91C1C) : C.sub),
+            ),
+          ),
+        ]),
       ]),
     );
   }
 }
 
-/// Halaman sementara untuk item menu Aksi dan tombol Tambah Produk.
+/// Halaman sementara untuk item menu Aksi.
 class _ActionPage extends StatelessWidget {
   const _ActionPage({required this.title, required this.subtitle, required this.icon});
 
