@@ -6,11 +6,9 @@ import '../core/links.dart';
 import '../core/theme.dart';
 import '../providers.dart';
 import '../widgets/brand.dart';
+import '../widgets/form.dart';
 import '../widgets/whatsapp_icon.dart';
-
-const _green = Color(0xFF047857);
-const _link = TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: _green);
-const _text = TextStyle(fontSize: 13.5, color: Color(0xFF475569));
+import 'register.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -77,35 +75,6 @@ class _LoginState extends ConsumerState<LoginScreen> {
         ),
       );
 
-  Widget _linkButton(String text, VoidCallback onTap, {Widget? icon}) => TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(foregroundColor: _green, padding: const EdgeInsets.symmetric(horizontal: 4), minimumSize: const Size(0, 44)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (icon != null) ...[icon, const SizedBox(width: 6)],
-          Text(text, style: _link),
-        ]),
-      );
-
-  Widget _field(String label, TextField field) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Color(0xFF475569))),
-        const SizedBox(height: 8),
-        field,
-      ]);
-
-  InputDecoration _decoration(String hint, {Widget? suffix}) {
-    const border = OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(14)), borderSide: BorderSide(color: Color(0xFFE2E8E6)));
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: const TextStyle(color: Color(0xFF6B7280)),
-      suffixIcon: suffix,
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
-      enabledBorder: border,
-      focusedBorder: border.copyWith(borderSide: const BorderSide(color: _green, width: 1.6)),
-    );
-  }
-
   /// Kartu akun yang diingat, pengganti kolom Email.
   Widget _accountCard(String email) => Container(
         padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
@@ -115,7 +84,7 @@ class _LoginState extends ConsumerState<LoginScreen> {
             width: 40,
             height: 40,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF10B981), _green])),
+            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF10B981), formGreen])),
             child: Text(email.characters.first.toUpperCase(), textScaler: TextScaler.noScaling, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: Colors.white)),
           ),
           const SizedBox(width: 12),
@@ -132,31 +101,10 @@ class _LoginState extends ConsumerState<LoginScreen> {
                     _password.clear();
                     ref.read(lastEmailProvider.notifier).forget();
                   },
-            style: TextButton.styleFrom(foregroundColor: _green, padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(0, 44)),
+            style: TextButton.styleFrom(foregroundColor: formGreen, padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: const Size(0, 44)),
             child: const Text('Bukan kamu?\nGanti akun', textAlign: TextAlign.right, style: TextStyle(fontSize: 12.5, height: 1.3, fontWeight: FontWeight.w700)),
           ),
         ]),
-      );
-
-  Widget _submitButton() => Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF10B981), _green]),
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: const [BoxShadow(color: Color(0x40047857), blurRadius: 18, offset: Offset(0, 8))],
-        ),
-        child: FilledButton(
-          onPressed: _busy ? null : _submit,
-          style: FilledButton.styleFrom(
-            backgroundColor: Colors.transparent,
-            disabledBackgroundColor: Colors.transparent,
-            disabledForegroundColor: Colors.white,
-            shadowColor: Colors.transparent,
-            minimumSize: const Size(0, 54),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          ),
-          child: Text(_busy ? 'Memuat...' : 'Masuk', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        ),
       );
 
   @override
@@ -180,9 +128,9 @@ class _LoginState extends ConsumerState<LoginScreen> {
                 else if (email != null && email.isNotEmpty)
                   _accountCard(email)
                 else
-                  _field('Email', TextField(controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false, decoration: _decoration('Email'))),
+                  LabeledField('Email', TextField(controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false, decoration: formDecoration('Email atau username'))),
                 const SizedBox(height: 16),
-                _field(
+                LabeledField(
                   'Kata Sandi',
                   TextField(
                     controller: _password,
@@ -190,11 +138,11 @@ class _LoginState extends ConsumerState<LoginScreen> {
                     autocorrect: false,
                     enableSuggestions: false,
                     onSubmitted: (_) => _submit(),
-                    decoration: _decoration(
+                    decoration: formDecoration(
                       'Kata sandi',
                       suffix: Padding(
                         padding: const EdgeInsets.only(right: 6),
-                        child: _linkButton(_showPassword ? 'Sembunyikan' : 'Lihat', () => setState(() => _showPassword = !_showPassword)),
+                        child: FormLink(_showPassword ? 'Sembunyikan' : 'Lihat', onTap: () => setState(() => _showPassword = !_showPassword)),
                       ),
                     ),
                   ),
@@ -208,28 +156,28 @@ class _LoginState extends ConsumerState<LoginScreen> {
                       borderRadius: BorderRadius.circular(8),
                       child: MergeSemantics(
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Checkbox(value: _remember, activeColor: _green, visualDensity: VisualDensity.compact, onChanged: (v) => setState(() => _remember = v!)),
-                          const Text('Ingat saya', style: _text),
+                          Checkbox(value: _remember, activeColor: formGreen, visualDensity: VisualDensity.compact, onChanged: (v) => setState(() => _remember = v!)),
+                          const Text('Ingat saya', style: formText),
                           const SizedBox(width: 8),
                         ]),
                       ),
                     ),
-                    _linkButton('Lupa kata sandi?', _forgot),
+                    FormLink('Lupa kata sandi?', onTap: _forgot),
                   ]),
                 ),
                 const SizedBox(height: 12),
-                _submitButton(),
+                GradientButton('Masuk', busy: _busy, onPressed: _submit),
                 const SizedBox(height: 18),
                 const Divider(height: 1, color: Color(0xFFDDE5EE)),
                 const SizedBox(height: 6),
                 Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  const Text('Belum punya akun?', style: _text),
-                  _linkButton('Daftar sekarang', () => _open(registerUrl, 'Halaman pendaftaran tidak bisa dibuka.')),
+                  const Text('Belum punya akun?', style: formText),
+                  FormLink('Daftar sekarang', onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const RegisterScreen()))),
                 ]),
                 const SizedBox(height: 4),
                 Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  const Text('Butuh bantuan?', style: _text),
-                  _linkButton('WhatsApp', () => _whatsApp('Halo, saya butuh bantuan WarungKu Kasir.'), icon: const WhatsAppIcon(color: _green)),
+                  const Text('Butuh bantuan?', style: formText),
+                  FormLink('WhatsApp', onTap: () => _whatsApp('Halo, saya butuh bantuan WarungKu Kasir.'), icon: const WhatsAppIcon(color: formGreen)),
                 ]),
               ]),
             ),

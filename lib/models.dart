@@ -67,3 +67,11 @@ class Profile {
   factory Profile.fromJson(Map<String, dynamic> j) =>
       Profile(Map<String, dynamic>.from(j['user'] as Map), Map<String, dynamic>.from(j['tenant'] as Map));
 }
+
+/// Provinsi, kota, kecamatan, atau kelurahan dengan kode Kemendagri.
+class Region {
+  const Region(this.code, this.name);
+
+  final String code;
+  final String name;
+}

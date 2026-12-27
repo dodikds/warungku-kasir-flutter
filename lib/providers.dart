@@ -137,6 +137,12 @@ class LastEmail extends AutoDisposeAsyncNotifier<String?> {
   }
 }
 
+/// Wilayah satu tingkat di bawah kode induknya; kosong untuk daftar provinsi.
+final regionsProvider = FutureProvider.family<List<Region>, String>((ref, parent) async {
+  final res = await ref.read(apiProvider).dio.get<Map<String, dynamic>>('regions', queryParameters: {if (parent.isNotEmpty) 'parent': parent});
+  return [for (final r in res.data!['data'] as List) Region(r['code'] as String, r['name'] as String)];
+});
+
 class AuthNotifier extends AsyncNotifier<Profile?> {
   @override
   Future<Profile?> build() async {
@@ -155,7 +161,16 @@ class AuthNotifier extends AsyncNotifier<Profile?> {
 
   Future<void> login(String email, String password, {bool remember = true}) async {
     final res = await ref.read(apiProvider).dio.post<Map<String, dynamic>>('login', data: {'email': email, 'password': password, 'device_name': 'mobile'});
-    final data = res.data!;
+    await _start(res.data!, remember: remember);
+  }
+
+  /// Buat akun baru lalu langsung masuk.
+  Future<void> register(Map<String, String> form) async {
+    final res = await ref.read(apiProvider).dio.post<Map<String, dynamic>>('register', data: {...form, 'device_name': 'mobile'});
+    await _start(res.data!, remember: true);
+  }
+
+  Future<void> _start(Map<String, dynamic> data, {required bool remember}) async {
     if (data['tenant'] == null) throw Exception('Akun ini tidak terhubung ke toko.');
     await _store.write(key: 'remember', value: remember ? '1' : '0');
     await _store.delete(key: 'last_email');

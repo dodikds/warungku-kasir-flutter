@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:warungku_kasir/core/theme.dart';
 import 'package:warungku_kasir/providers.dart';
 import 'package:warungku_kasir/screens/login.dart';
+import 'package:warungku_kasir/screens/register.dart';
 import 'package:warungku_kasir/widgets/brand.dart';
 
 void main() {
@@ -30,7 +31,11 @@ void main() {
 
     await tester.tap(find.text('Daftar sekarang'));
     await tester.pumpAndSettle();
-    expect(opened.single, endsWith('/daftar'));
+    expect(find.byType(RegisterScreen), findsOneWidget);
+    expect(opened, isEmpty);
+    await tester.ensureVisible(find.text('Masuk di sini'));
+    await tester.tap(find.text('Masuk di sini'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Lupa kata sandi?'));
     await tester.pumpAndSettle();
@@ -42,7 +47,7 @@ void main() {
     await tester.tap(find.text('WhatsApp'));
     await tester.pumpAndSettle();
     expect(opened.last, startsWith('https://wa.me/6281233457482?text=Halo%2C%20saya%20butuh%20bantuan'));
-    expect(opened, hasLength(3));
+    expect(opened, hasLength(2));
   });
 
   for (final (remember, stays) in [(null, true), ('1', true), ('0', false)]) {
