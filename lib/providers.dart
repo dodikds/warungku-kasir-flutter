@@ -124,9 +124,28 @@ class HomePrefsNotifier extends AsyncNotifier<HomePrefs> {
   }
 }
 
+/// Email akun terakhir yang keluar dengan "Ingat saya" dicentang, untuk halaman masuk.
+final lastEmailProvider = AsyncNotifierProvider.autoDispose<LastEmail, String?>(LastEmail.new);
+
+class LastEmail extends AutoDisposeAsyncNotifier<String?> {
+  @override
+  Future<String?> build() => _store.read(key: 'last_email');
+
+  Future<void> forget() async {
+    state = const AsyncData(null);
+    await _store.delete(key: 'last_email');
+  }
+}
+
 class AuthNotifier extends AsyncNotifier<Profile?> {
   @override
   Future<Profile?> build() async {
+    // "Ingat saya" tidak dicentang: sesi hanya berlaku sampai aplikasi ditutup.
+    if (await _store.read(key: 'remember') == '0') {
+      await _store.delete(key: 'token');
+      await _store.delete(key: 'profile');
+      return null;
+    }
     // Dibaca dari penyimpanan lokal supaya bisa dibuka tanpa internet.
     final token = await _store.read(key: 'token');
     final saved = await _store.read(key: 'profile');
@@ -134,10 +153,12 @@ class AuthNotifier extends AsyncNotifier<Profile?> {
     return Profile.fromJson(jsonDecode(saved) as Map<String, dynamic>);
   }
 
-  Future<void> login(String email, String password) async {
+  Future<void> login(String email, String password, {bool remember = true}) async {
     final res = await ref.read(apiProvider).dio.post<Map<String, dynamic>>('login', data: {'email': email, 'password': password, 'device_name': 'mobile'});
     final data = res.data!;
     if (data['tenant'] == null) throw Exception('Akun ini tidak terhubung ke toko.');
+    await _store.write(key: 'remember', value: remember ? '1' : '0');
+    await _store.delete(key: 'last_email');
     await _store.write(key: 'token', value: data['token'] as String);
     final profile = Profile.fromJson(data);
     final db = ref.read(dbProvider);
@@ -170,6 +191,8 @@ class AuthNotifier extends AsyncNotifier<Profile?> {
 
   /// Hapus sesi. Antrean transaksi tetap tersimpan.
   Future<void> expire() async {
+    final email = state.valueOrNull?.user['email'] as String?;
+    if (email != null && await _store.read(key: 'remember') != '0') await _store.write(key: 'last_email', value: email);
     await _store.delete(key: 'token');
     await _store.delete(key: 'profile');
     ref.read(cartProvider.notifier).clear();
