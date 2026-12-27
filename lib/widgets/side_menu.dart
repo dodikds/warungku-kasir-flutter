@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/menu.dart';
 import '../core/theme.dart';
 import '../providers.dart';
+import 'brand.dart';
 import 'logout.dart';
 import 'menu.dart';
 import 'outlet.dart';
@@ -80,7 +81,7 @@ class _SideMenuState extends ConsumerState<SideMenu> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
             child: Row(children: [
-              const Expanded(child: Align(alignment: Alignment.centerLeft, child: _Brand())),
+              const Expanded(child: Align(alignment: Alignment.centerLeft, child: BrandLogo())),
               IconButton(onPressed: () => Scaffold.of(context).closeDrawer(), tooltip: 'Tutup menu', icon: const Icon(Icons.close, color: C.ink, size: 26)),
             ]),
           ),
@@ -122,24 +123,6 @@ class _SideMenuState extends ConsumerState<SideMenu> {
       ),
     );
   }
-}
-
-class _Brand extends StatelessWidget {
-  const _Brand();
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-        decoration: BoxDecoration(gradient: const LinearGradient(colors: [C.tealLight, C.tealDark]), borderRadius: BorderRadius.circular(7)),
-        child: const FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.point_of_sale, size: 18, color: Colors.white),
-            SizedBox(width: 6),
-            Text('WarungKu Kasir', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white)),
-          ]),
-        ),
-      );
 }
 
 /// Judul bagian; bisa diketuk untuk buka/tutup bila [onTap] diisi.
