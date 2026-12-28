@@ -29,6 +29,11 @@ class _Invoice {
   bool get paid => j['status'] == 'paid';
   bool get trial => j['method'] == 'trial';
   String? get paymentUrl => j['payment_url'] as String?;
+
+  /// WhatsApp dengan format konfirmasi dari server.
+  Uri get confirmUrl => j['confirm_url'] is String
+      ? Uri.parse(j['confirm_url'] as String)
+      : whatsAppUrl(supportWhatsApp, 'Halo, saya sudah transfer ${rp(amount)} untuk tagihan $code. Berikut bukti transfernya.');
   List<Map<String, dynamic>> get users => [for (final u in j['users'] as List? ?? const []) Map<String, dynamic>.from(u as Map)];
 
   String get title => trial ? 'Langganan awal' : 'Perpanjangan langganan';
@@ -472,11 +477,11 @@ class _Transfer extends StatelessWidget {
         const Divider(height: 18, color: C.line),
         _copy(context, 'Nomor invoice', invoice.code, invoice.code),
         const SizedBox(height: 12),
-        const Text('Cantumkan nomor invoice di berita transfer, lalu kirim bukti transfernya. Tagihan menjadi Lunas setelah pembayaran kami periksa.', style: _grey),
+        const Text('1. Transfer sesuai jumlah di atas dan cantumkan nomor invoice di berita transfer.\n2. Kirim bukti lewat WhatsApp. Lengkapi tanggal dan nama pengirim, lalu lampirkan fotonya.\n3. Tagihan menjadi Lunas setelah pembayaran kami periksa.', style: _grey),
         const SizedBox(height: 16),
         GradientButton('Kirim bukti lewat WhatsApp', onPressed: () async {
           final messenger = ScaffoldMessenger.of(context);
-          if (!await openLink(whatsAppUrl(supportWhatsApp, 'Halo, saya sudah transfer ${rp(invoice.amount)} untuk tagihan ${invoice.code}. Berikut bukti transfernya.'))) {
+          if (!await openLink(invoice.confirmUrl)) {
             messenger.showSnackBar(const SnackBar(content: Text('WhatsApp tidak bisa dibuka.')));
           }
         }),

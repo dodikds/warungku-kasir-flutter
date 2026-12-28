@@ -55,7 +55,7 @@ class _Server extends FakeServer {
         'active_users': 2, 'price_monthly': 20000, 'bank_info': 'BNI 123 a.n. Budi', 'invoices': invoices, //
       });
     }
-    if (o.path.endsWith('/pay')) return json({...invoices.firstWhere((i) => o.path == 'billing/${i['id']}/pay'), 'payment_url': payUrl, 'status': payStatus});
+    if (o.path.endsWith('/pay')) return json({...invoices.firstWhere((i) => o.path == 'billing/${i['id']}/pay'), 'payment_url': payUrl, 'status': payStatus, 'confirm_url': 'https://wa.me/62800?text=KONFIRMASI%20%26%20INV'});
     if (o.path == 'users' && o.method == 'POST') users.add({'id': 3, 'is_active': true, ...o.data as Map});
     if (o.path == 'users/2') users[1] = {...users[1], ...o.data as Map};
     if (o.path.startsWith('users')) return json(o.method == 'GET' ? users : <String, Object>{});
@@ -105,6 +105,21 @@ void main() {
     await _tap(tester, find.text('Bayar sekarang'));
     expect(find.text('BNI 123 a.n. Budi'), findsOneWidget);
     expect(find.text('Kirim bukti lewat WhatsApp'), findsOneWidget);
+  });
+
+  testWidgets('kirim bukti memakai format dari server', (tester) async {
+    final opened = <String>[];
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      opened.add((call.arguments as Map)['url'] as String);
+      return true;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    await _open(tester);
+    await _show(tester, find.text('Bayar sekarang'));
+    await _tap(tester, find.text('Bayar sekarang'));
+    await _tap(tester, find.text('Kirim bukti lewat WhatsApp'));
+    expect(opened, ['https://wa.me/62800?text=KONFIRMASI%20%26%20INV']);
   });
 
   testWidgets('bayar membuka halaman Midtrans', (tester) async {
