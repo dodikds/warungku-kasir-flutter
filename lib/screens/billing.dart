@@ -128,14 +128,15 @@ class _BillingState extends ConsumerState<BillingScreen> {
   Future<T?> _sheet<T>(Widget child) => showModalBottomSheet<T>(context: context, isScrollControlled: true, useSafeArea: true, showDragHandle: true, backgroundColor: Colors.white, builder: (_) => child);
 
   Future<void> _renew(Map<String, dynamic> data, List<_Invoice> pending) async {
-    final months = await _sheet<int>(_Renew(data['price_monthly'] as int, DateTime.parse((data['tenant'] as Map)['active_until'] as String).toLocal()));
-    if (months == null || !mounted) return;
+    final plans = (data['plans'] as List).cast<Map<String, dynamic>>();
+    final plan = await _sheet<Map<String, dynamic>>(_Renew(plans, DateTime.parse((data['tenant'] as Map)['active_until'] as String).toLocal()));
+    if (plan == null || !mounted) return;
     final bank = data['bank_info'] as String;
     // Tagihan yang sama belum dibayar: pakai itu, jangan menumpuk.
-    final same = pending.where((i) => i.months == months && i.amount == months * (data['price_monthly'] as int)).firstOrNull;
+    final same = pending.where((i) => i.months == plan['months'] && i.amount == plan['price']).firstOrNull;
     if (same != null) return _pay(same, bank);
     try {
-      final res = await ref.read(apiProvider).dio.post<Map<String, dynamic>>('billing', data: {'months': months});
+      final res = await ref.read(apiProvider).dio.post<Map<String, dynamic>>('billing', data: {'months': plan['months']});
       if (!mounted) return;
       ref.invalidate(_billingProvider);
       await _openPayment(_Invoice(res.data!), bank);
@@ -418,9 +419,10 @@ class _SheetBody extends StatelessWidget {
 }
 
 class _Renew extends StatefulWidget {
-  const _Renew(this.price, this.until);
+  const _Renew(this.plans, this.until);
 
-  final int price;
+  /// Paket dari server: months, discount (persen), normal, dan price setelah diskon.
+  final List<Map<String, dynamic>> plans;
   final DateTime until;
 
   @override
@@ -428,32 +430,40 @@ class _Renew extends StatefulWidget {
 }
 
 class _RenewState extends State<_Renew> {
-  int _months = 1;
+  late Map<String, dynamic> _plan = widget.plans.first;
 
   @override
   Widget build(BuildContext context) => _SheetBody('Perpanjang langganan', [
         Text(widget.until.isAfter(DateTime.now()) ? 'Masa aktif ditambahkan setelah ${longDate(widget.until)}.' : 'Masa aktif dihitung sejak pembayaran diterima.', style: _grey),
         const SizedBox(height: 12),
-        for (final m in const [1, 3, 6, 12])
+        for (final p in widget.plans)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Semantics(
-              selected: m == _months,
+              selected: p == _plan,
               child: _Box(
-                border: m == _months ? C.teal : C.line,
+                border: p == _plan ? C.teal : C.line,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                onTap: () => setState(() => _months = m),
+                onTap: () => setState(() => _plan = p),
                 child: Row(children: [
-                  Icon(m == _months ? Icons.radio_button_checked : Icons.radio_button_off, size: 20, color: m == _months ? C.teal : C.sub),
+                  Icon(p == _plan ? Icons.radio_button_checked : Icons.radio_button_off, size: 20, color: p == _plan ? C.teal : C.sub),
                   const SizedBox(width: 10),
-                  Expanded(child: Text('$m bulan', style: _head)),
-                  Text(rp(m * widget.price), style: _head),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('${p['months']} bulan', style: _head),
+                      if (p['discount'] != 0) Text('Hemat ${p['discount']}%', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.teal)),
+                    ]),
+                  ),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Text(rp(p['price'] as int), style: _head),
+                    if (p['discount'] != 0) Text(rp(p['normal'] as int), semanticsLabel: 'Harga normal ${rp(p['normal'] as int)}', style: _grey.copyWith(decoration: TextDecoration.lineThrough)),
+                  ]),
                 ]),
               ),
             ),
           ),
         const SizedBox(height: 8),
-        GradientButton('Buat tagihan', onPressed: () => Navigator.pop(context, _months)),
+        GradientButton('Buat tagihan', onPressed: () => Navigator.pop(context, _plan)),
       ]);
 }
 

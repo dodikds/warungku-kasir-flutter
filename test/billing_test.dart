@@ -47,12 +47,15 @@ class _Server extends FakeServer {
     if (o.path == 'billing') {
       if (offline) throw DioException.connectionError(requestOptions: o, reason: 'mati');
       if (o.method == 'POST') {
-        invoices.insert(0, _invoice(4, 'pending', (o.data as Map)['months'] as int));
+        final m = (o.data as Map)['months'] as int;
+        invoices.insert(0, {..._invoice(4, 'pending', m), 'amount': m == 6 ? 108000 : m * 20000});
         return json(invoices.first);
       }
       return json({
         'tenant': {'id': 1, 'name': 'Toko Budi', 'active_until': '2099-01-14T05:00:00Z', 'is_trial': false},
-        'active_users': 2, 'price_monthly': 20000, 'bank_info': 'BNI 123 a.n. Budi', 'invoices': invoices, //
+        'active_users': 2, 'price_monthly': 20000,
+        'plans': [for (final (m, d) in [(1, 0), (3, 5), (6, 10), (12, 15)]) {'months': m, 'discount': d, 'normal': m * 20000, 'price': m * 200 * (100 - d)}],
+        'bank_info': 'BNI 123 a.n. Budi', 'invoices': invoices, //
       });
     }
     if (o.path.endsWith('/pay')) return json({...invoices.firstWhere((i) => o.path == 'billing/${i['id']}/pay'), 'payment_url': payUrl, 'status': payStatus, 'confirm_url': 'https://wa.me/62800?text=KONFIRMASI%20%26%20INV'});
@@ -170,6 +173,9 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Perpanjang langganan'));
+    for (final t in ['Hemat 5%', 'Hemat 10%', 'Hemat 15%', 'Rp57.000', 'Rp108.000', 'Rp204.000', 'Rp240.000']) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
     await _tap(tester, find.text('6 bulan'));
     await _tap(tester, find.text('Buat tagihan'));
     expect(server.sent.last.$3, {'months': 6});
@@ -177,7 +183,15 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('2 tagihan menunggu pembayaran', skipOffstage: false), findsOneWidget);
-    expect(find.text('Rp140.000', skipOffstage: false), findsOneWidget);
+    expect(find.text('Rp128.000', skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('pilihan paket muat di layar sempit dengan huruf besar', (tester) async {
+    await _open(tester, width: 320, scale: 1.6);
+    await _show(tester, find.text('Perpanjang langganan'));
+    await _tap(tester, find.text('Perpanjang langganan'));
+    await tester.ensureVisible(find.text('Buat tagihan'));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('menu bawah berpindah halaman', (tester) async {
