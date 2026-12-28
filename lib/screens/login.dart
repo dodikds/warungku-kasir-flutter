@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,12 +27,28 @@ class _LoginState extends ConsumerState<LoginScreen> {
   bool _busy = false;
   bool _remember = true;
   bool _showPassword = false;
+  late final StreamSubscription<List<ConnectivityResult>> _network;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Selesaikan keluar yang tertunda karena tadi tanpa internet.
+    void leave() => ref.read(authProvider.notifier).finishLeaving();
+    _network = Connectivity().onConnectivityChanged.listen((r) {
+      if (!r.contains(ConnectivityResult.none)) leave();
+    });
+    _lifecycle = AppLifecycleListener(onResume: leave);
+    leave();
+  }
 
   /// Email yang diingat, atau yang diketik.
   String get _account => ref.read(lastEmailProvider).valueOrNull ?? _email.text.trim();
 
   @override
   void dispose() {
+    _network.cancel();
+    _lifecycle.dispose();
     _email.dispose();
     _password.dispose();
     super.dispose();
@@ -40,10 +60,24 @@ class _LoginState extends ConsumerState<LoginScreen> {
     try {
       await ref.read(authProvider.notifier).login(_account, _password.text, remember: _remember);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(Api.message(e))));
+      if (e is DioException && e.response?.statusCode == 409 && mounted) {
+        await _inUse(Api.message(e));
+      } else {
+        messenger.showSnackBar(SnackBar(content: Text(Api.message(e))));
+      }
     }
     if (mounted) setState(() => _busy = false);
   }
+
+  Future<void> _inUse(String message) => showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          icon: const Icon(Icons.phonelink_lock, size: 36, color: Color(0xFFB91C1C)),
+          title: const Text('Akun sedang dipakai'),
+          content: Text(message),
+          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Mengerti'))],
+        ),
+      );
 
   void _toast(String text) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()

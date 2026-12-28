@@ -129,7 +129,7 @@ void main() {
       await tap(tester, find.text('Daftar'));
       expect(server.posts['register'], {
         'email': 'budi@toko.id', 'username': 'budi', 'phone': '081234567890', 'password': 'rahasia123', //
-        'village_code': '35.04.16.2001', 'device_name': 'mobile',
+        'village_code': '35.04.16.2001', 'device_name': 'mobile', 'device_id': 'hp-1',
       });
       expect(container.read(authProvider).valueOrNull?.shopName, 'Toko budi');
       expect(await const FlutterSecureStorage().read(key: 'token'), 'baru');

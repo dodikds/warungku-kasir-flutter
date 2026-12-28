@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
@@ -14,6 +14,23 @@ import 'services/overview.dart';
 import 'services/sync.dart';
 
 const _store = FlutterSecureStorage();
+
+/// Pengenal ponsel ini, supaya satu akun hanya aktif di satu ponsel.
+Future<String> deviceId() async {
+  try {
+    final id = await const MethodChannel('warungku/device').invokeMethod<String>('id');
+    if (id != null && id.isNotEmpty) return id;
+  } on MissingPluginException {
+    // Selain Android: pakai pengenal acak yang tersimpan.
+  } on PlatformException {
+    // Sama seperti di atas.
+  }
+  final saved = await _store.read(key: 'device_id');
+  if (saved != null) return saved;
+  final id = const Uuid().v4();
+  await _store.write(key: 'device_id', value: id);
+  return id;
+}
 
 final dbProvider = Provider<LocalDb>((ref) => throw UnimplementedError('di-override di main()'));
 final apiProvider = Provider<Api>((ref) => Api(
@@ -162,6 +179,7 @@ class AuthNotifier extends AsyncNotifier<Profile?> {
   Future<Profile?> build() async {
     // "Ingat saya" tidak dicentang: sesi hanya berlaku sampai aplikasi ditutup.
     if (await _store.read(key: 'remember') == '0') {
+      await _leaveLater(await _store.read(key: 'token'));
       await _store.delete(key: 'token');
       await _store.delete(key: 'profile');
       return null;
@@ -174,13 +192,13 @@ class AuthNotifier extends AsyncNotifier<Profile?> {
   }
 
   Future<void> login(String email, String password, {bool remember = true}) async {
-    final res = await ref.read(apiProvider).dio.post<Map<String, dynamic>>('login', data: {'email': email, 'password': password, 'device_name': 'mobile'});
+    final res = await ref.read(apiProvider).dio.post<Map<String, dynamic>>('login', data: {'email': email, 'password': password, 'device_name': 'mobile', 'device_id': await deviceId()});
     await _start(res.data!, remember: remember);
   }
 
   /// Buat akun baru lalu langsung masuk.
   Future<void> register(Map<String, String> form) async {
-    final res = await ref.read(apiProvider).dio.post<Map<String, dynamic>>('register', data: {...form, 'device_name': 'mobile'});
+    final res = await ref.read(apiProvider).dio.post<Map<String, dynamic>>('register', data: {...form, 'device_name': 'mobile', 'device_id': await deviceId()});
     await _start(res.data!, remember: true);
   }
 
@@ -188,6 +206,8 @@ class AuthNotifier extends AsyncNotifier<Profile?> {
     if (data['tenant'] == null) throw Exception('Akun ini tidak terhubung ke toko.');
     await _store.write(key: 'remember', value: remember ? '1' : '0');
     await _store.delete(key: 'last_email');
+    // Server sudah mengakhiri sesi lama ponsel ini saat masuk.
+    await _store.delete(key: 'leaving');
     await _store.write(key: 'token', value: data['token'] as String);
     final profile = Profile.fromJson(data);
     final db = ref.read(dbProvider);
@@ -202,7 +222,7 @@ class AuthNotifier extends AsyncNotifier<Profile?> {
   }
 
   Future<void> refreshProfile() async {
-    final res = await ref.read(apiProvider).dio.get<Map<String, dynamic>>('me');
+    final res = await ref.read(apiProvider).dio.get<Map<String, dynamic>>('me', options: Options(headers: {'X-Device-Id': await deviceId()}));
     await _save(Profile.fromJson(res.data!));
   }
 
@@ -219,10 +239,26 @@ class AuthNotifier extends AsyncNotifier<Profile?> {
   }
 
   Future<void> logout() async {
-    try {
-      await ref.read(apiProvider).dio.post<void>('logout');
-    } catch (_) {}
+    await _leaveLater(await _store.read(key: 'token'));
+    await finishLeaving();
     await expire();
+  }
+
+  Future<void> _leaveLater(String? token) async {
+    if (token != null) await _store.write(key: 'leaving', value: token);
+  }
+
+  /// Beri tahu server bahwa sesi lama sudah ditutup, supaya akunnya bisa dipakai di ponsel lain.
+  /// Bila server tidak terjangkau, tokennya disimpan dan dicoba lagi dari halaman masuk.
+  Future<void> finishLeaving() async {
+    final token = await _store.read(key: 'leaving');
+    if (token == null) return;
+    try {
+      await ref.read(apiProvider).dio.post<void>('logout', options: Options(headers: {'Authorization': 'Bearer $token'}));
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 401) return;
+    }
+    if (await _store.read(key: 'leaving') == token) await _store.delete(key: 'leaving');
   }
 
   /// Hapus sesi. Antrean transaksi tetap tersimpan.

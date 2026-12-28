@@ -13,11 +13,12 @@ class Api {
     dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) async {
         final t = await token();
-        if (t != null) options.headers['Authorization'] = 'Bearer $t';
+        // Keluar yang tertunda membawa token lamanya sendiri.
+        if (t != null && options.headers['Authorization'] == null) options.headers['Authorization'] = 'Bearer $t';
         handler.next(options);
       },
       onError: (e, handler) {
-        if (e.response?.statusCode == 401 && e.requestOptions.path != 'login') onUnauthorized();
+        if (e.response?.statusCode == 401 && !const ['login', 'logout'].contains(e.requestOptions.path)) onUnauthorized();
         handler.next(e);
       },
     ));
