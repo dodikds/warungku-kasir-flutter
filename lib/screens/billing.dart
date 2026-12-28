@@ -77,6 +77,9 @@ class _BillingState extends ConsumerState<BillingScreen> {
   late final _lifecycle = AppLifecycleListener(onResume: () => ref.invalidate(_billingProvider));
   String _query = '';
 
+  /// Tagihan yang halaman bayarnya sedang disiapkan.
+  int? _paying;
+
   @override
   void initState() {
     super.initState();
@@ -93,7 +96,25 @@ class _BillingState extends ConsumerState<BillingScreen> {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(text)));
 
+  /// Minta halaman bayar yang masih berlaku ke server, lalu buka.
   Future<void> _pay(_Invoice i, String bank) async {
+    if (_paying != null) return;
+    setState(() => _paying = i.id);
+    try {
+      final res = await ref.read(apiProvider).dio.post<Map<String, dynamic>>('billing/${i.id}/pay');
+      if (!mounted) return;
+      ref.invalidate(_billingProvider);
+      final fresh = _Invoice(res.data!);
+      setState(() => _paying = null);
+      await (fresh.paid ? Future<void>.sync(() => _toast('Tagihan ini sudah lunas.')) : _openPayment(fresh, bank));
+    } catch (e) {
+      if (mounted) _toast(Api.message(e));
+    } finally {
+      if (mounted) setState(() => _paying = null);
+    }
+  }
+
+  Future<void> _openPayment(_Invoice i, String bank) async {
     final url = i.paymentUrl;
     if (url == null) return _sheet(_Transfer(i, bank));
     if (!await openLink(Uri.parse(url)) && mounted) _toast('Halaman pembayaran tidak bisa dibuka.');
@@ -112,7 +133,7 @@ class _BillingState extends ConsumerState<BillingScreen> {
       final res = await ref.read(apiProvider).dio.post<Map<String, dynamic>>('billing', data: {'months': months});
       if (!mounted) return;
       ref.invalidate(_billingProvider);
-      await _pay(_Invoice(res.data!), bank);
+      await _openPayment(_Invoice(res.data!), bank);
     } catch (e) {
       if (mounted) _toast(Api.message(e));
     }
@@ -192,6 +213,7 @@ class _BillingState extends ConsumerState<BillingScreen> {
         _InvoiceCard(
           i,
           key: ValueKey(i.id),
+          busy: _paying == i.id,
           onPay: () => _pay(i, data['bank_info'] as String),
           onProof: () => _sheet<void>(_Proof(i, tenant['name'] as String)),
         ),
@@ -290,9 +312,10 @@ class _Row extends StatelessWidget {
 }
 
 class _InvoiceCard extends StatefulWidget {
-  const _InvoiceCard(this.invoice, {super.key, required this.onPay, required this.onProof});
+  const _InvoiceCard(this.invoice, {super.key, required this.busy, required this.onPay, required this.onProof});
 
   final _Invoice invoice;
+  final bool busy;
   final VoidCallback onPay;
   final VoidCallback onProof;
 
@@ -332,9 +355,9 @@ class _InvoiceCardState extends State<_InvoiceCard> {
         if (i.pending) ...[
           const SizedBox(height: 10),
           FilledButton(
-            onPressed: widget.onPay,
+            onPressed: widget.busy ? null : widget.onPay,
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-            child: const Text('Bayar sekarang', style: TextStyle(fontWeight: FontWeight.w600)),
+            child: Text(widget.busy ? 'Menyiapkan pembayaran...' : 'Bayar sekarang', style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
         ],
         const SizedBox(height: 10),

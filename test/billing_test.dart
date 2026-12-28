@@ -25,6 +25,10 @@ class _Server extends FakeServer {
   _Server() : super(serverOverview());
 
   bool offline = false;
+
+  /// Jawaban tombol bayar: null berarti transfer manual.
+  String? payUrl;
+  String payStatus = 'pending';
   final sent = <(String, String, Object?)>[];
   final invoices = [
     _invoice(3, 'pending', 1, users: [{'name': 'Budi', 'role': 'owner'}, {'name': 'Sari', 'role': 'cashier'}]),
@@ -51,6 +55,7 @@ class _Server extends FakeServer {
         'active_users': 2, 'price_monthly': 20000, 'bank_info': 'BNI 123 a.n. Budi', 'invoices': invoices, //
       });
     }
+    if (o.path.endsWith('/pay')) return json({...invoices.firstWhere((i) => o.path == 'billing/${i['id']}/pay'), 'payment_url': payUrl, 'status': payStatus});
     if (o.path == 'users' && o.method == 'POST') users.add({'id': 3, 'is_active': true, ...o.data as Map});
     if (o.path == 'users/2') users[1] = {...users[1], ...o.data as Map};
     if (o.path.startsWith('users')) return json(o.method == 'GET' ? users : <String, Object>{});
@@ -102,6 +107,25 @@ void main() {
     expect(find.text('Kirim bukti lewat WhatsApp'), findsOneWidget);
   });
 
+  testWidgets('bayar membuka halaman Midtrans', (tester) async {
+    final opened = <String>[];
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      opened.add((call.arguments as Map)['url'] as String);
+      return true;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    final server = await _open(tester)..payUrl = 'https://app.sandbox.midtrans.com/snap/v4/redirection/x';
+    await _show(tester, find.text('Bayar sekarang'));
+    await _tap(tester, find.text('Bayar sekarang'));
+    expect(opened, [server.payUrl]);
+    expect(find.text('Bayar tagihan'), findsNothing);
+    server.payStatus = 'paid';
+    await _tap(tester, find.text('Bayar sekarang'));
+    expect(find.text('Tagihan ini sudah lunas.'), findsOneWidget);
+    expect(opened, hasLength(1));
+  });
+
   testWidgets('cari dan bukti bayar', (tester) async {
     await _open(tester);
     await _show(tester, find.byType(TextField));
@@ -126,14 +150,14 @@ void main() {
     final server = await _open(tester);
     await _tap(tester, find.text('Perpanjang langganan'));
     await _tap(tester, find.text('Buat tagihan'));
-    expect(server.sent, isEmpty);
+    expect(server.sent.single.$2, 'billing/3/pay');
     expect(find.text('INV-261228-KODE3'), findsWidgets);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await _tap(tester, find.text('Perpanjang langganan'));
     await _tap(tester, find.text('6 bulan'));
     await _tap(tester, find.text('Buat tagihan'));
-    expect(server.sent.single.$3, {'months': 6});
+    expect(server.sent.last.$3, {'months': 6});
     expect(find.text('Bayar tagihan'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
