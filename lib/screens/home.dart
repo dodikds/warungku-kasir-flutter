@@ -1,14 +1,15 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/menu.dart';
 import '../core/theme.dart';
 import '../providers.dart';
+import '../widgets/nav_bar.dart';
 import '../widgets/side_menu.dart';
+import 'billing.dart';
 import 'dashboard.dart';
 import 'history.dart';
 import 'pos.dart';
@@ -16,6 +17,7 @@ import 'products.dart';
 import 'search.dart';
 import 'settings.dart';
 import 'shop.dart';
+import 'users.dart';
 
 /// Kerangka aplikasi: Beranda, Produk, Penjualan, Cari. Kasir dibuka sebagai halaman penuh.
 class HomeScreen extends ConsumerStatefulWidget {
@@ -99,6 +101,12 @@ class _HomeState extends ConsumerState<HomeScreen> {
         } else {
           _toast('Hanya pemilik yang bisa mengubah toko.');
         }
+      case 'tagihan' || 'pengguna':
+        if (ref.read(authProvider).valueOrNull?.user['role'] != 'owner') {
+          _toast('Hanya pemilik yang bisa membuka ${m.label}.');
+        } else {
+          _push(m.id == 'pengguna' ? const UsersScreen() : BillingScreen(onMenu: () => _scaffold.currentState?.openDrawer(), onTab: _select));
+        }
       case 'pengeluaran':
         showExpenses(context);
       default:
@@ -137,65 +145,8 @@ class _HomeState extends ConsumerState<HomeScreen> {
             4 => SearchScreen(onOpen: _open),
             _ => DashboardScreen(onOpen: _open, onMenu: () => _scaffold.currentState?.openDrawer(), onRefresh: _refresh),
           },
-          bottomNavigationBar: _NavBar(selected: _tab, onSelect: _select),
+          bottomNavigationBar: NavBar(selected: _tab, onSelect: _select),
         ),
       );
   }
-}
-
-class _NavBar extends StatelessWidget {
-  const _NavBar({required this.selected, required this.onSelect});
-
-  static const _items = [
-    (Icons.home_outlined, 'Beranda'),
-    (Icons.sell_outlined, 'Produk'),
-    (CupertinoIcons.barcode_viewfinder, 'Kasir'),
-    (Icons.shopping_bag_outlined, 'Penjualan'),
-    (Icons.search, 'Cari'),
-  ];
-  final int selected;
-  final ValueChanged<int> onSelect;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-        minimum: const EdgeInsets.fromLTRB(13, 0, 13, 12),
-        child: Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(32),
-            border: Border.all(color: C.line),
-            boxShadow: const [BoxShadow(color: Color(0x2614211F), blurRadius: 18, offset: Offset(0, 6))],
-          ),
-          child: Row(children: [
-            for (final (i, item) in _items.indexed)
-              Expanded(
-                flex: i == 0 || i == 3 ? 6 : 5,
-                child: Semantics(
-                  selected: i == selected,
-                  button: true,
-                  child: Material(
-                    color: i == selected ? C.tint : Colors.transparent,
-                    borderRadius: BorderRadius.circular(26),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => onSelect(i),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 7),
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(item.$1, size: 21, color: i == selected ? C.teal : C.sub),
-                          const SizedBox(height: 3),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(item.$2, style: TextStyle(fontSize: 11.5, fontWeight: i == selected ? FontWeight.w700 : FontWeight.w500, color: i == selected ? C.teal : C.sub)),
-                          ),
-                        ]),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ]),
-        ),
-      );
 }

@@ -233,6 +233,12 @@ class AuthNotifier extends AsyncNotifier<Profile?> {
     if (who != null) await _save(Profile(who.user, res.data!));
   }
 
+  /// Data toko terbaru dari server, misalnya masa aktif setelah tagihan lunas.
+  Future<void> updateTenant(Map<String, dynamic> tenant) async {
+    final who = state.valueOrNull;
+    if (who != null) await _save(Profile(who.user, tenant));
+  }
+
   Future<void> _save(Profile p) async {
     await _store.write(key: 'profile', value: jsonEncode(p.toJson()));
     state = AsyncData(p);

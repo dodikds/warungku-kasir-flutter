@@ -60,11 +60,12 @@ const menus = [
   MenuEntry('qris', 'QRIS', Icons.qr_code_scanner, MenuGroup.uang, MenuPlace.soon, words: 'bayar online'),
   MenuEntry('aset', 'Aset Tetap', Icons.work_outline, MenuGroup.uang, MenuPlace.soon),
   MenuEntry('toko', 'Toko', Icons.storefront_outlined, MenuGroup.toko, MenuPlace.app, words: 'ubah alamat logo pajak pengaturan', basic: true),
+  MenuEntry('tagihan', 'Tagihan dan Langganan', Icons.request_quote_outlined, MenuGroup.toko, MenuPlace.app, words: 'invoice bayar perpanjang masa aktif', basic: true),
   MenuEntry('outlet', 'Outlet', Icons.apartment, MenuGroup.toko, MenuPlace.soon, words: 'cabang'),
   MenuEntry('struk', 'Struk', Icons.receipt_long_outlined, MenuGroup.toko, MenuPlace.app, words: 'printer cetak bluetooth', basic: true),
   MenuEntry('tampilan_kasir', 'Tampilan Kasir', Icons.grid_view, MenuGroup.toko, MenuPlace.soon),
   MenuEntry('batas_harga', 'Batas Harga Jual', Icons.error_outline, MenuGroup.toko, MenuPlace.soon),
-  MenuEntry('pengguna', 'Pengguna', Icons.how_to_reg_outlined, MenuGroup.toko, MenuPlace.web, words: 'karyawan pegawai'),
+  MenuEntry('pengguna', 'Pengguna', Icons.how_to_reg_outlined, MenuGroup.toko, MenuPlace.app, words: 'karyawan pegawai kasir'),
   MenuEntry('akses', 'Akses Pengguna', Icons.verified_user_outlined, MenuGroup.toko, MenuPlace.web, words: 'peran hak'),
   MenuEntry('toko_online', 'Toko Online', Icons.shopping_cart_outlined, MenuGroup.toko, MenuPlace.soon),
 ];

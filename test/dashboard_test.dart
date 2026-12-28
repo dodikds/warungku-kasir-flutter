@@ -56,7 +56,7 @@ void main() {
     expect(find.text('naik Rp150.000 (14%) dari kemarin di jam yang sama'), findsOneWidget);
     expect(find.text('Sabtu lalu belum ada penjualan di jam yang sama'), findsOneWidget);
     expect(find.text('3 produk stoknya menipis'), findsOneWidget);
-    expect(find.text('28'), findsOneWidget);
+    expect(find.text('29'), findsOneWidget);
 
     await tester.tap(find.text('7 Hari'));
     await tester.pumpAndSettle();
