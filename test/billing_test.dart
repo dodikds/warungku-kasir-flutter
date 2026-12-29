@@ -26,6 +26,9 @@ class _Server extends FakeServer {
 
   bool offline = false;
 
+  /// Paket yang dipilih saat mendaftar.
+  int? planMonths;
+
   /// Jawaban tombol bayar: null berarti transfer manual.
   String? payUrl;
   String payStatus = 'pending';
@@ -52,7 +55,7 @@ class _Server extends FakeServer {
         return json(invoices.first);
       }
       return json({
-        'tenant': {'id': 1, 'name': 'Toko Budi', 'active_until': '2099-01-14T05:00:00Z', 'is_trial': false},
+        'tenant': {'id': 1, 'name': 'Toko Budi', 'active_until': '2099-01-14T05:00:00Z', 'is_trial': false, 'plan_months': planMonths},
         'active_users': 2, 'price_monthly': 20000,
         'plans': [for (final (m, d) in [(1, 0), (3, 5), (6, 10), (12, 15)]) {'months': m, 'discount': d, 'normal': m * 20000, 'price': m * 200 * (100 - d)}],
         'bank_info': 'BNI 123 a.n. Budi', 'invoices': invoices, //
@@ -75,8 +78,10 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 
 Future<void> _show(WidgetTester tester, Finder f) => tester.scrollUntilVisible(f, 150, scrollable: find.descendant(of: find.byType(BillingScreen), matching: find.byType(Scrollable)).first);
 
-Future<_Server> _open(WidgetTester tester, {String role = 'owner', String menu = 'Tagihan dan Langganan', double width = 360, double scale = 1, bool offline = false}) async {
-  final server = _Server()..offline = offline;
+Future<_Server> _open(WidgetTester tester, {String role = 'owner', String menu = 'Tagihan dan Langganan', double width = 360, double scale = 1, bool offline = false, int? planMonths}) async {
+  final server = _Server()
+    ..offline = offline
+    ..planMonths = planMonths;
   await pumpHome(tester, server, width: width, scale: scale);
   if (role != 'owner') {
     final auth = ProviderScope.containerOf(tester.element(find.byType(HomeScreen))).read(authProvider.notifier);
@@ -184,6 +189,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('2 tagihan menunggu pembayaran', skipOffstage: false), findsOneWidget);
     expect(find.text('Rp128.000', skipOffstage: false), findsOneWidget);
+  });
+
+  testWidgets('paket dari pendaftaran langsung terpilih', (tester) async {
+    for (final (chosen, sent) in [(12, 12), (5, 1)]) {
+      final server = await _open(tester, planMonths: chosen);
+      server.invoices.removeWhere((i) => i['status'] == 'pending');
+      await tester.fling(find.byType(Scrollable).last, const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Perpanjang langganan'));
+      await _tap(tester, find.text('Buat tagihan'));
+      expect(server.sent.firstWhere((s) => s.$2 == 'billing').$3, {'months': sent});
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('pilihan paket muat di layar sempit dengan huruf besar', (tester) async {

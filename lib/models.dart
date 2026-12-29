@@ -54,6 +54,7 @@ class Profile {
   final Map<String, dynamic> user;
   final Map<String, dynamic> tenant;
 
+  bool get isPlatformAdmin => user['is_platform_admin'] == true;
   int get userId => user['id'] as int;
   int get tenantId => tenant['id'] as int;
   String get shopName => tenant['name'] as String;

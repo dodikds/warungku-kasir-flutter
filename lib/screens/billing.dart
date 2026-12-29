@@ -129,7 +129,8 @@ class _BillingState extends ConsumerState<BillingScreen> {
 
   Future<void> _renew(Map<String, dynamic> data, List<_Invoice> pending) async {
     final plans = (data['plans'] as List).cast<Map<String, dynamic>>();
-    final plan = await _sheet<Map<String, dynamic>>(_Renew(plans, DateTime.parse((data['tenant'] as Map)['active_until'] as String).toLocal()));
+    final tenant = data['tenant'] as Map;
+    final plan = await _sheet<Map<String, dynamic>>(_Renew(plans, DateTime.parse(tenant['active_until'] as String).toLocal(), tenant['plan_months'] as int?));
     if (plan == null || !mounted) return;
     final bank = data['bank_info'] as String;
     // Tagihan yang sama belum dibayar: pakai itu, jangan menumpuk.
@@ -419,18 +420,21 @@ class _SheetBody extends StatelessWidget {
 }
 
 class _Renew extends StatefulWidget {
-  const _Renew(this.plans, this.until);
+  const _Renew(this.plans, this.until, this.chosen);
 
   /// Paket dari server: months, discount (persen), normal, dan price setelah diskon.
   final List<Map<String, dynamic>> plans;
   final DateTime until;
+
+  /// Lama paket yang dipilih saat mendaftar, bila ada.
+  final int? chosen;
 
   @override
   State<_Renew> createState() => _RenewState();
 }
 
 class _RenewState extends State<_Renew> {
-  late Map<String, dynamic> _plan = widget.plans.first;
+  late Map<String, dynamic> _plan = widget.plans.firstWhere((p) => p['months'] == widget.chosen, orElse: () => widget.plans.first);
 
   @override
   Widget build(BuildContext context) => _SheetBody('Perpanjang langganan', [

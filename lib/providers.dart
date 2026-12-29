@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import 'core/api.dart';
 import 'core/dates.dart';
 import 'core/db.dart';
+import 'core/menu.dart';
 import 'models.dart';
 import 'services/overview.dart';
 import 'services/sync.dart';
@@ -160,6 +161,12 @@ class LastEmail extends AutoDisposeAsyncNotifier<String?> {
 final regionsProvider = FutureProvider.family<List<Region>, String>((ref, parent) async {
   final res = await ref.read(apiProvider).dio.get<Map<String, dynamic>>('regions', queryParameters: {if (parent.isNotEmpty) 'parent': parent});
   return [for (final r in res.data!['data'] as List) Region(r['code'] as String, r['name'] as String)];
+});
+
+/// Menu yang boleh dilihat akun yang sedang masuk.
+final menusProvider = Provider<List<MenuEntry>>((ref) {
+  final admin = ref.watch(authProvider.select((a) => a.valueOrNull?.isPlatformAdmin ?? false));
+  return [for (final m in menus) if (admin || !m.platform) m];
 });
 
 /// Logo toko untuk struk; disimpan di perangkat supaya tetap tercetak tanpa internet. Null bila toko tidak punya logo.

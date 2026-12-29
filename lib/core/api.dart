@@ -1,6 +1,6 @@
 import 'package:dio/dio.dart';
 
-const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'http://192.168.1.10:8000');
+const apiUrl = String.fromEnvironment('API_URL', defaultValue: 'https://deepos.web.id');
 
 class Api {
   Api(Future<String?> Function() token, void Function() onUnauthorized)

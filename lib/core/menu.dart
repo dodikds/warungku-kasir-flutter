@@ -20,7 +20,7 @@ enum MenuGroup {
 }
 
 class MenuEntry {
-  const MenuEntry(this.id, this.label, this.icon, this.group, this.place, {this.words = '', this.badge, this.basic = false});
+  const MenuEntry(this.id, this.label, this.icon, this.group, this.place, {this.words = '', this.badge, this.basic = false, this.platform = false});
 
   final String id;
   final String label;
@@ -34,6 +34,9 @@ class MenuEntry {
 
   /// Tetap tampil di mode Ringkas.
   final bool basic;
+
+  /// Hanya untuk admin platform (pemilik layanan), bukan pemilik toko.
+  final bool platform;
 
   bool matches(String query) => '$label $words'.toLowerCase().contains(query.trim().toLowerCase());
 }
@@ -61,6 +64,7 @@ const menus = [
   MenuEntry('aset', 'Aset Tetap', Icons.work_outline, MenuGroup.uang, MenuPlace.soon),
   MenuEntry('toko', 'Toko', Icons.storefront_outlined, MenuGroup.toko, MenuPlace.app, words: 'ubah alamat logo pajak pengaturan', basic: true),
   MenuEntry('tagihan', 'Tagihan dan Langganan', Icons.request_quote_outlined, MenuGroup.toko, MenuPlace.app, words: 'invoice bayar perpanjang masa aktif', basic: true),
+  MenuEntry('admin_platform', 'Admin Platform', Icons.shield_outlined, MenuGroup.toko, MenuPlace.app, words: 'konfirmasi pembayaran tagihan', basic: true, platform: true),
   MenuEntry('outlet', 'Outlet', Icons.apartment, MenuGroup.toko, MenuPlace.soon, words: 'cabang'),
   MenuEntry('struk', 'Struk', Icons.receipt_long_outlined, MenuGroup.toko, MenuPlace.app, words: 'printer cetak bluetooth', basic: true),
   MenuEntry('tampilan_kasir', 'Tampilan Kasir', Icons.grid_view, MenuGroup.toko, MenuPlace.soon),

@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import '../providers.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/side_menu.dart';
+import 'admin.dart';
 import 'billing.dart';
 import 'dashboard.dart';
 import 'history.dart';
@@ -106,6 +107,12 @@ class _HomeState extends ConsumerState<HomeScreen> {
           _toast('Hanya pemilik yang bisa membuka ${m.label}.');
         } else {
           _push(m.id == 'pengguna' ? const UsersScreen() : BillingScreen(onMenu: () => _scaffold.currentState?.openDrawer(), onTab: _select));
+        }
+      case 'admin_platform':
+        if (ref.read(authProvider).valueOrNull?.isPlatformAdmin ?? false) {
+          _push(const AdminScreen());
+        } else {
+          _toast('Hanya admin platform yang bisa membuka ${m.label}.');
         }
       case 'pengeluaran':
         showExpenses(context);

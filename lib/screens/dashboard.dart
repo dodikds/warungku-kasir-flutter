@@ -100,7 +100,7 @@ class _DashboardState extends ConsumerState<DashboardScreen> {
               Text('Pilih 3 pintasan (${chosen.length}/3)', style: _h2),
               Expanded(
                 child: ListView(children: [
-                  for (final m in menus)
+                  for (final m in ref.read(menusProvider))
                     CheckboxListTile(
                       value: chosen.contains(m.id),
                       secondary: MenuIcon(m),
@@ -173,7 +173,7 @@ class _DashboardState extends ConsumerState<DashboardScreen> {
                   ),
                 _tasksAndMenus(o, prefs.full),
                 if (o != null) _week(o),
-                _shortcuts(prefs.shortcuts),
+                _shortcuts([for (final id in prefs.shortcuts) if (ref.watch(menusProvider).any((m) => m.id == id)) id]),
                 if (o != null) ...[_best(o), _busyHours(o)],
               ]),
             ),
@@ -470,9 +470,10 @@ class _DashboardState extends ConsumerState<DashboardScreen> {
     ];
     final open = tasks.where((t) => (t.$2 ?? 0) > 0).toList();
     final done = tasks.where((t) => t.$2 == 0).toList();
-    final all = menus.where((m) => full || m.basic).toList();
+    final allowed = ref.watch(menusProvider);
+    final all = allowed.where((m) => full || m.basic).toList();
     // Pencarian mencakup semua menu, juga yang disembunyikan mode Ringkas.
-    final shown = _menuQuery.trim().isEmpty ? all : menus.where((m) => m.matches(_menuQuery)).toList();
+    final shown = _menuQuery.trim().isEmpty ? all : allowed.where((m) => m.matches(_menuQuery)).toList();
     const divider = Divider(height: 1, color: C.line);
 
     return _Panel(

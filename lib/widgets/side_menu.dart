@@ -47,6 +47,7 @@ class _SideMenuState extends ConsumerState<SideMenu> {
     if (who == null) return const SizedBox.shrink();
     final prefs = ref.watch(homePrefsProvider).valueOrNull ?? const HomePrefs();
     final pinned = prefs.pinned;
+    final allowed = ref.watch(menusProvider);
 
     Widget entry(MenuEntry m, {bool pin = true}) {
       final on = pinned.contains(m.id);
@@ -68,8 +69,8 @@ class _SideMenuState extends ConsumerState<SideMenu> {
     }
 
     final searching = _query.trim().isNotEmpty;
-    final found = menus.where((m) => m.matches(_query)).toList();
-    final pins = [for (final id in pinned) ...menus.where((m) => m.id == id)];
+    final found = allowed.where((m) => m.matches(_query)).toList();
+    final pins = [for (final id in pinned) ...allowed.where((m) => m.id == id)];
 
     return Drawer(
       width: math.min(MediaQuery.sizeOf(context).width * 5 / 6, 360),
@@ -109,7 +110,7 @@ class _SideMenuState extends ConsumerState<SideMenu> {
                 for (final g in MenuGroup.values) ...[
                   _Title(g.label, open: _open.contains(g), onTap: () => setState(() => _open.contains(g) ? _open.remove(g) : _open.add(g))),
                   if (_open.contains(g))
-                    for (final m in menus)
+                    for (final m in allowed)
                       if (m.group == g && !_main.contains(m.id) && (prefs.full || m.basic)) entry(m),
                 ],
                 const _Title('Aplikasi'),

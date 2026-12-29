@@ -1,26 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/menu.dart';
 import '../core/theme.dart';
+import '../providers.dart';
 import '../widgets/menu.dart';
 import 'products.dart';
 
 /// Tab "Cari": menu dan produk sekaligus.
-class SearchScreen extends StatefulWidget {
+class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key, required this.onOpen});
 
   final void Function(MenuEntry) onOpen;
 
   @override
-  State<SearchScreen> createState() => _SearchState();
+  ConsumerState<SearchScreen> createState() => _SearchState();
 }
 
-class _SearchState extends State<SearchScreen> {
+class _SearchState extends ConsumerState<SearchScreen> {
   String _query = '';
 
   @override
   Widget build(BuildContext context) {
-    final found = _query.trim().isEmpty ? const <MenuEntry>[] : menus.where((m) => m.matches(_query)).take(4).toList();
+    final found = _query.trim().isEmpty ? const <MenuEntry>[] : ref.watch(menusProvider).where((m) => m.matches(_query)).take(4).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Cari')),
       body: Column(children: [
