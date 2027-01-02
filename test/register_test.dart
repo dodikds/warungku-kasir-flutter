@@ -22,6 +22,8 @@ class _Db extends FakeDb {
 class _Server implements HttpClientAdapter {
   bool emailTaken = false;
   bool offline = false;
+  bool unverified = false;
+  bool resendFails = false;
   final posts = <String, Map<String, dynamic>>{};
 
   static const _regions = {
@@ -38,6 +40,10 @@ class _Server implements HttpClientAdapter {
     final (int status, Object body) = switch (o.path) {
       'register/check' when emailTaken => (422, {'errors': {'email': ['email sudah dipakai.']}}),
       'register/check' => (204, ''),
+      'register' when unverified => (201, {'code': 'email_unverified', 'email': 'budi@toko.id', 'message': 'Akun berhasil dibuat. Cek budi@toko.id.'}),
+      'login' when unverified => (403, {'code': 'email_unverified', 'email': 'budi@toko.id', 'message': 'Email budi@toko.id belum diverifikasi.'}),
+      'register/resend' when resendFails => (503, {'message': 'Email verifikasi belum bisa dikirim.'}),
+      'register/resend' => (200, {'message': 'Email verifikasi dikirim ulang.'}),
       'register' => (201, {'token': 'baru', 'user': {'id': 9, 'email': 'budi@toko.id'}, 'tenant': {'id': 9, 'name': 'Toko budi'}}),
       'regions' => (200, {'data': [for (final (c, n) in _regions[o.queryParameters['parent'] ?? ''] ?? const <(String, String)>[]) {'code': c, 'name': n}]}),
       _ => (200, {'data': <Object>[], 'last_page': 1}),
@@ -136,6 +142,42 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('akun baru harus verifikasi email sebelum masuk', (tester) async {
+    final (server, container) = await open(tester, width: 320, scale: 1.3);
+    server.unverified = true;
+    await fill(tester);
+    await tap(tester, find.text('Lanjut'));
+    for (final (level, name) in levels) {
+      await pick(tester, level, name);
+    }
+    await tap(tester, find.text('Lanjut'));
+    await tap(tester, find.byType(Checkbox));
+    await tap(tester, find.text('Daftar'));
+    expect(find.text('Cek email Anda'), findsOneWidget);
+    expect(find.text('Akun berhasil dibuat. Cek budi@toko.id.'), findsOneWidget);
+    await tap(tester, find.text('Mengerti'));
+
+    // Kembali ke halaman masuk dengan email terisi, tanpa sesi.
+    expect(find.byType(RegisterScreen), findsNothing);
+    expect(container.read(authProvider).valueOrNull, isNull);
+    expect(await const FlutterSecureStorage().read(key: 'token'), isNull);
+    expect(find.text('budi@toko.id'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, 'rahasia123');
+    await tap(tester, find.text('Masuk'));
+    expect(find.text('Email belum diverifikasi'), findsOneWidget);
+    expect(find.text('Email budi@toko.id belum diverifikasi.'), findsOneWidget);
+    server.resendFails = true;
+    await tap(tester, find.text('Kirim ulang email'));
+    expect(find.text('Email verifikasi belum bisa dikirim.'), findsOneWidget);
+    server.resendFails = false;
+    await tap(tester, find.text('Kirim ulang email'));
+    expect(server.posts['register/resend'], {'email': 'budi@toko.id', 'password': 'rahasia123'});
+    expect(find.text('Email verifikasi dikirim ulang.'), findsOneWidget);
+    expect(container.read(authProvider).valueOrNull, isNull);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('isian salah dan email terpakai ditunjukkan di kolomnya', (tester) async {
     final (server, _) = await open(tester);

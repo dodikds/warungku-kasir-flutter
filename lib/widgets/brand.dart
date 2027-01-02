@@ -20,7 +20,7 @@ class BrandLogo extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.point_of_sale, size: size * 1.2, color: Colors.white),
             SizedBox(width: size * .4),
-            Text('WarungKu Kasir', style: TextStyle(fontSize: size, fontWeight: FontWeight.w800, color: Colors.white)),
+            Text('DeePOS', style: TextStyle(fontSize: size, fontWeight: FontWeight.w800, color: Colors.white)),
           ]),
         ),
       );

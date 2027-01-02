@@ -11,6 +11,7 @@ import '../core/theme.dart';
 import '../providers.dart';
 import '../widgets/brand.dart';
 import '../widgets/form.dart';
+import '../widgets/verify_email.dart';
 import '../widgets/whatsapp_icon.dart';
 import 'register.dart';
 
@@ -62,6 +63,8 @@ class _LoginState extends ConsumerState<LoginScreen> {
     } catch (e) {
       if (e is DioException && e.response?.statusCode == 409 && mounted) {
         await _inUse(Api.message(e));
+      } else if (e is DioException && e.response?.data is Map && (e.response!.data as Map)['code'] == 'email_unverified' && mounted) {
+        await showVerifyEmail(context, title: 'Email belum diverifikasi', message: Api.message(e), account: _account, password: _password.text);
       } else {
         messenger.showSnackBar(SnackBar(content: Text(Api.message(e))));
       }
@@ -90,6 +93,15 @@ class _LoginState extends ConsumerState<LoginScreen> {
   void _whatsApp(String message) =>
       supportWhatsApp.isEmpty ? _toast('Nomor WhatsApp bantuan belum diatur.') : _open(whatsAppUrl(supportWhatsApp, message), 'WhatsApp tidak bisa dibuka.');
 
+  /// Setelah mendaftar, kolom Email langsung terisi akun baru.
+  Future<void> _register() async {
+    final email = await Navigator.push(context, MaterialPageRoute<String>(builder: (_) => const RegisterScreen()));
+    if (email == null || !mounted) return;
+    ref.read(lastEmailProvider.notifier).forget();
+    _email.text = email;
+    _password.clear();
+  }
+
   void _forgot() => showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
@@ -101,7 +113,7 @@ class _LoginState extends ConsumerState<LoginScreen> {
               onPressed: () {
                 Navigator.pop(c);
                 final email = _account;
-                _whatsApp('Halo, saya lupa kata sandi WarungKu Kasir.${email.isEmpty ? '' : ' Email akun: $email'}');
+                _whatsApp('Halo, saya lupa kata sandi DeePOS.${email.isEmpty ? '' : ' Email akun: $email'}');
               },
               child: const Text('Hubungi WhatsApp'),
             ),
@@ -154,7 +166,7 @@ class _LoginState extends ConsumerState<LoginScreen> {
               child: Column(children: [
                 const BrandLogo(size: 26),
                 const SizedBox(height: 20),
-                const Text('Masuk ke WarungKu Kasir', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.ink)),
+                const Text('Masuk ke DeePOS', textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.ink)),
                 const SizedBox(height: 20),
                 // Kosong sesaat sampai penyimpanan terbaca, supaya kolom Email tidak berkedip.
                 if (last.isLoading)
@@ -206,12 +218,12 @@ class _LoginState extends ConsumerState<LoginScreen> {
                 const SizedBox(height: 6),
                 Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   const Text('Belum punya akun?', style: formText),
-                  FormLink('Daftar sekarang', onTap: () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => const RegisterScreen()))),
+                  FormLink('Daftar sekarang', onTap: _register),
                 ]),
                 const SizedBox(height: 4),
                 Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   const Text('Butuh bantuan?', style: formText),
-                  FormLink('WhatsApp', onTap: () => _whatsApp('Halo, saya butuh bantuan WarungKu Kasir.'), icon: const WhatsAppIcon(color: formGreen)),
+                  FormLink('WhatsApp', onTap: () => _whatsApp('Halo, saya butuh bantuan DeePOS.'), icon: const WhatsAppIcon(color: formGreen)),
                 ]),
               ]),
             ),

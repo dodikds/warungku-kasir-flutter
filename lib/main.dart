@@ -23,7 +23,7 @@ class App extends ConsumerWidget {
     return MaterialApp(
       // Ganti key saat sesi berubah agar halaman yang menumpuk ikut ditutup.
       key: ValueKey(auth.valueOrNull?.userId),
-      title: 'WarungKu Kasir',
+      title: 'DeePOS',
       theme: appTheme,
       locale: const Locale('id'),
       supportedLocales: const [Locale('id')],

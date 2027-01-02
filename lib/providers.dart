@@ -203,10 +203,18 @@ class AuthNotifier extends AsyncNotifier<Profile?> {
     await _start(res.data!, remember: remember);
   }
 
-  /// Buat akun baru lalu langsung masuk.
-  Future<void> register(Map<String, String> form) async {
+  /// Buat akun baru. Mengembalikan pesan server bila emailnya harus diverifikasi dulu; null bila langsung masuk.
+  Future<String?> register(Map<String, String> form) async {
     final res = await ref.read(apiProvider).dio.post<Map<String, dynamic>>('register', data: {...form, 'device_name': 'mobile', 'device_id': await deviceId()});
+    if (res.data!['code'] == 'email_unverified') return res.data!['message'] as String;
     await _start(res.data!, remember: true);
+    return null;
+  }
+
+  /// Kirim ulang email verifikasi; mengembalikan pesan server.
+  Future<String> resendVerification(String account, String password) async {
+    final res = await ref.read(apiProvider).dio.post<Map<String, dynamic>>('register/resend', data: {'email': account, 'password': password});
+    return res.data!['message'] as String;
   }
 
   Future<void> _start(Map<String, dynamic> data, {required bool remember}) async {

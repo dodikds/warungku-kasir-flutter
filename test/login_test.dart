@@ -118,7 +118,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(BrandLogo), findsOneWidget);
       expect(find.text('Masuk'), findsOneWidget);
-      final title = find.text('Masuk ke WarungKu Kasir');
+      final title = find.text('Masuk ke DeePOS');
       expect(tester.getCenter(title).dx, closeTo(width / 2, 1));
       expect(tester.getTopLeft(title).dy, greaterThan(tester.getBottomLeft(find.byType(BrandLogo)).dy));
       expect(tester.getBottomLeft(title).dy, lessThan(tester.getTopLeft(find.byType(TextField).first).dy));

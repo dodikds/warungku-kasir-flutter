@@ -10,6 +10,7 @@ import '../providers.dart';
 import '../widgets/brand.dart';
 import '../widgets/form.dart';
 import '../widgets/region_picker.dart';
+import '../widgets/verify_email.dart';
 
 const _steps = ['Akun', 'Wilayah', 'Konfirmasi'];
 const _levels = ['Provinsi', 'Kota / Kabupaten', 'Kecamatan', 'Kelurahan'];
@@ -117,11 +118,16 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
 
   void _checkRegion() => _regions.length < 4 ? _toast('Pilih ${_levelHints[_regions.length]} dulu.') : _go(2);
 
-  void _submit() => _run(() => ref.read(authProvider.notifier).register({
-        ..._account,
-        'village_code': _regions[3].code,
-        if (widget.referral.isNotEmpty) 'referral_code': widget.referral,
-      }));
+  void _submit() => _run(() async {
+        final message = await ref.read(authProvider.notifier).register({
+          ..._account,
+          'village_code': _regions[3].code,
+          if (widget.referral.isNotEmpty) 'referral_code': widget.referral,
+        });
+        if (message == null || !mounted) return;
+        await showVerifyEmail(context, title: 'Cek email Anda', message: message, account: _value('email'), password: _value('password'));
+        if (mounted) Navigator.pop(context, _value('email'));
+      });
 
   Future<void> _pick(int level) async {
     final picked = await pickRegion(context, _levels[level], level == 0 ? '' : _regions[level - 1].code);

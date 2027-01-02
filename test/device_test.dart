@@ -56,7 +56,7 @@ void main() {
     expect(s.calls.single.$2, {'email': 'budi@toko.id', 'password': 'rahasia123', 'device_name': 'mobile', 'device_id': 'hp-2'});
     await tester.tap(find.text('Mengerti'));
     await tester.pumpAndSettle();
-    expect(find.text('Masuk ke WarungKu Kasir'), findsOneWidget);
+    expect(find.text('Masuk ke DeePOS'), findsOneWidget);
     expect(await _store.read(key: 'token'), isNull);
   });
 
