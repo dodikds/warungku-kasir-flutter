@@ -102,24 +102,54 @@ class _LoginState extends ConsumerState<LoginScreen> {
     _password.clear();
   }
 
-  void _forgot() => showDialog<void>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: const Text('Lupa kata sandi?'),
-          content: const Text('Kasir atau admin: minta pemilik toko mengganti kata sandi Anda lewat website, menu Pengguna.\n\nPemilik toko: hubungi kami lewat WhatsApp untuk mengatur ulang kata sandi.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Tutup')),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(c);
-                final email = _account;
-                _whatsApp('Halo, saya lupa kata sandi DeePOS.${email.isEmpty ? '' : ' Email akun: $email'}');
-              },
-              child: const Text('Hubungi WhatsApp'),
-            ),
-          ],
-        ),
-      );
+  /// Kirim tautan reset ke email. Jawaban server selalu sama, jadi tidak membocorkan email yang terdaftar.
+  Future<void> _forgot() async {
+    final email = TextEditingController(text: _account);
+    var sending = false;
+    var sent = false;
+    await showDialog<void>(
+      context: context,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setDialog) {
+          Future<void> send() async {
+            setDialog(() => sending = true);
+            try {
+              await ref.read(apiProvider).dio.post<void>('password/forgot', data: {'email': email.text.trim()});
+              setDialog(() => sent = true);
+            } catch (e) {
+              if (mounted) _toast(Api.message(e));
+            }
+            setDialog(() => sending = false);
+          }
+
+          return AlertDialog(
+            title: const Text('Lupa kata sandi?'),
+            content: sent
+                ? const Text('Jika email terdaftar, tautan untuk mengatur ulang kata sandi sudah dikirim. Cek juga folder spam.')
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Masukkan email akun Anda. Kami akan mengirim tautan untuk membuat kata sandi baru.'),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: email,
+                        keyboardType: TextInputType.emailAddress,
+                        autocorrect: false,
+                        decoration: const InputDecoration(labelText: 'Email'),
+                      ),
+                    ],
+                  ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c), child: Text(sent ? 'Tutup' : 'Batal')),
+              if (!sent) FilledButton(onPressed: sending ? null : send, child: Text(sending ? 'Mengirim…' : 'Kirim tautan')),
+            ],
+          );
+        },
+      ),
+    );
+    email.dispose();
+  }
 
   /// Kartu akun yang diingat, pengganti kolom Email.
   Widget _accountCard(String email) => Container(

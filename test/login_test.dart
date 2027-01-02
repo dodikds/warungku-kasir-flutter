@@ -39,15 +39,16 @@ void main() {
 
     await tester.tap(find.text('Lupa kata sandi?'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('minta pemilik toko'), findsOneWidget);
-    await tester.tap(find.text('Hubungi WhatsApp'));
+    expect(find.text('Kirim tautan'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Email'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
     await tester.pumpAndSettle();
-    expect(opened.last, startsWith('https://wa.me/6281233457482?text=Halo%2C%20saya%20lupa%20kata%20sandi'));
+    expect(find.text('Kirim tautan'), findsNothing);
 
     await tester.tap(find.text('WhatsApp'));
     await tester.pumpAndSettle();
     expect(opened.last, startsWith('https://wa.me/6281233457482?text=Halo%2C%20saya%20butuh%20bantuan'));
-    expect(opened, hasLength(2));
+    expect(opened, hasLength(1));
   });
 
   for (final (remember, stays) in [(null, true), ('1', true), ('0', false)]) {
